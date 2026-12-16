@@ -93,7 +93,9 @@ async function run(exp) {
 
   const params = new URLSearchParams(window.location.search);
   const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-  const devMode = isLocalhost && params.get("dev") === "1";
+  /* An experiment can opt in to ?dev=1 on its deployed site too, for pilot testing:
+     consent and questions are skipped and nothing is uploaded, exactly as on localhost. */
+  const devMode = (isLocalhost || exp.allowOnlineDevMode === true) && params.get("dev") === "1";
   const showPostInDev = devMode && params.get("post") === "1";
   if (devMode) console.warn("LOCAL DEVELOPMENT MODE: consent and pre-task questions are skipped; Firebase upload is disabled.");
 
