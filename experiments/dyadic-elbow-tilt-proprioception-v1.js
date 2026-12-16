@@ -65,7 +65,7 @@ const ANALYSIS_SKIP_START_MS = 3000;
  * Averaged over 30-s walks: velocity power 90% below 0.36 / 0.62 / 0.91 Hz,
  * 13 / 22 / 34 direction changes per 30 s. (The robot study's unsmoothed walk
  * reaches about 7 Hz, too fast for a human Mover.) */
-const SPEED = "fast";
+const SPEED = "medium";
 const SPEED_PRESETS = {
   slow:   { stepSd: 0.05, maxStep: 0.09, smoothSigmaMs: 550 },
   medium: { stepSd: 0.07, maxStep: 0.14, smoothSigmaMs: 300 },
@@ -410,149 +410,9 @@ const FEELER_SCRIPT =
 
 
 /* -----------------------------------------------------------------------------
- * Instruction pictures: side view from the Feeler's right, drawn in SVG and
- * moved frame by frame in JavaScript (so the Mover's arm can follow the grip).
- * The green ring on the palm is the point the camera tracks.
+ * Instruction pages: title, one or two short lines, and the sound cues.
  * ---------------------------------------------------------------------------*/
-const SC = {
-  floor: "#c9d2de", wood: "#c9a36f", woodDark: "#a47d4c", chair: "#8e99a8", metal: "#aeb7c3", screen: "#1f2937",
-  shirt: "#f2b134", shirtFar: "#cf9323", skin: "#edd3ba", skinFar: "#d2b498", trousers: "#5b6576", hair: "#3a3f4b",
-  sleeve: "#4f8cff", sleeveFar: "#3b6fd1", track: "#16a34a", bad: "#ef4444", ink: "#1f2937",
-};
 const C = { feeler: "#fbbf24", mover: "#7ab8ff", ok: "#4ade80", bad: "#f87171" };   // live screens
-const ELBOW = { x: 205, y: 192 }, FAR_OFFSET = { x: -13, y: -5 };
-const FOREARM = 100, HAND = 32, GRIP_AT = 52;
-const SHOULDER = { x: 120, y: 112 };
-
-const rad = (d) => (d * Math.PI) / 180;
-const dirOf = (deg) => ({ x: Math.sin(rad(deg)), y: -Math.cos(rad(deg)) });   // 0 deg = upright, + = toward the screen
-
-/* a limb as a tapered band with round ends */
-function limb(a, b, wa, wb, fill) {
-  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
-  const p = (pt, w, s) => `${(pt.x + s * nx * w / 2).toFixed(1)} ${(pt.y + s * ny * w / 2).toFixed(1)}`;
-  return `<path d="M ${p(a, wa, 1)} L ${p(b, wb, 1)} L ${p(b, wb, -1)} L ${p(a, wa, -1)} Z" fill="${fill}"/>
-    <circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="${wa / 2}" fill="${fill}"/>
-    <circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${wb / 2}" fill="${fill}"/>`;
-}
-
-/* forearm + hand at an angle; returns markup and the palm-centre point */
-function arm(deg, elbow, skin, { marker = false, t = 0 } = {}) {
-  const d = dirOf(deg), wrist = { x: elbow.x + FOREARM * d.x, y: elbow.y + FOREARM * d.y };
-  const hc = { x: wrist.x + (HAND / 2) * d.x, y: wrist.y + (HAND / 2) * d.y };
-  const palm = { x: wrist.x + 0.42 * HAND * d.x, y: wrist.y + 0.42 * HAND * d.y };
-  const ang = deg - 90;
-  let s = limb(elbow, wrist, 17, 13, skin);
-  s += `<ellipse cx="${hc.x.toFixed(1)}" cy="${hc.y.toFixed(1)}" rx="${HAND / 2 + 2}" ry="9.5" fill="${skin}" transform="rotate(${ang.toFixed(1)} ${hc.x.toFixed(1)} ${hc.y.toFixed(1)})"/>`;
-  if (marker) {
-    const r = 7 + 1.4 * Math.sin(t * 5);
-    s += `<circle cx="${palm.x.toFixed(1)}" cy="${palm.y.toFixed(1)}" r="${r.toFixed(1)}" fill="none" stroke="${SC.track}" stroke-width="3"/>
-          <circle cx="${palm.x.toFixed(1)}" cy="${palm.y.toFixed(1)}" r="2.2" fill="${SC.track}"/>`;
-  }
-  return { svg: s, palm, d };
-}
-
-/* the Mover's arm reaches in from outside the picture and holds the mid-forearm */
-function moverArm(deg) {
-  const d = dirOf(deg), n = { x: -d.y, y: d.x };          // n points down-right, toward the Mover
-  const grip = { x: ELBOW.x + GRIP_AT * d.x, y: ELBOW.y + GRIP_AT * d.y };
-  const wrist = { x: grip.x + 20 * n.x, y: grip.y + 20 * n.y };
-  const S = { x: 330, y: 360 }, L1 = 120, L2 = 105;
-  const dx = wrist.x - S.x, dy = wrist.y - S.y, D = Math.min(Math.hypot(dx, dy), L1 + L2 - 1);
-  const base = Math.atan2(dy, dx), alpha = Math.acos((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D));
-  const el = { x: S.x + L1 * Math.cos(base + alpha), y: S.y + L1 * Math.sin(base + alpha) };
-  const ang = (Math.atan2(n.y, n.x) * 180) / Math.PI;
-  return limb(S, el, 26, 22, SC.sleeve) + limb(el, wrist, 21, 18, SC.sleeve) +
-    `<rect x="${(grip.x - 15).toFixed(1)}" y="${(grip.y - 13).toFixed(1)}" width="38" height="26" rx="12" fill="${SC.skin}"
-       stroke="${SC.sleeveFar}" stroke-width="2.5" transform="rotate(${ang.toFixed(1)} ${grip.x.toFixed(1)} ${grip.y.toFixed(1)})"/>`;
-}
-
-function staticScene({ blindfold, eyesClosed, cone, noUpright }) {
-  const eye = blindfold
-    ? `<rect x="104" y="61" width="46" height="11" rx="4" fill="#111827"/><path d="M 104 66 l -12 8" stroke="#111827" stroke-width="4" stroke-linecap="round"/>`
-    : eyesClosed ? `<path d="M 131 69 q 5 4 10 0" stroke="${SC.ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
-                 : `<circle cx="137" cy="68" r="2.6" fill="${SC.ink}"/>`;
-  const up1 = dirOf(-8), up2 = dirOf(20), R = 150;
-  return `
-    <line x1="0" y1="276" x2="560" y2="276" stroke="${SC.floor}" stroke-width="3"/>
-    ${noUpright ? `<path d="M ${ELBOW.x} ${ELBOW.y} L ${ELBOW.x + R * up1.x} ${ELBOW.y + R * up1.y} A ${R} ${R} 0 0 1 ${ELBOW.x + R * up2.x} ${ELBOW.y + R * up2.y} Z"
-                   fill="${SC.bad}" fill-opacity="0.12" stroke="${SC.bad}" stroke-opacity="0.6" stroke-width="2" stroke-dasharray="6 5"/>
-                 <path d="M ${ELBOW.x + 8} ${ELBOW.y - 128} l 12 12 m 0 -12 l -12 12" stroke="${SC.bad}" stroke-width="3.5" stroke-linecap="round"/>` : ""}
-    <rect x="60" y="197" width="88" height="9" rx="3" fill="${SC.chair}"/>
-    <rect x="57" y="110" width="9" height="92" rx="4" fill="${SC.chair}"/>
-    <rect x="66" y="206" width="7" height="70" fill="${SC.chair}"/><rect x="136" y="206" width="7" height="70" fill="${SC.chair}"/>
-    ${limb({ x: 108, y: 194 }, { x: 178, y: 200 }, 26, 22, SC.trousers)}
-    ${limb({ x: 178, y: 200 }, { x: 178, y: 266 }, 20, 16, SC.trousers)}
-    <path d="M 172 266 h 26 q 6 0 6 6 v 2 h -36 z" fill="${SC.hair}"/>
-    <rect x="168" y="196" width="382" height="10" rx="2" fill="${SC.wood}"/>
-    <rect x="176" y="206" width="366" height="8" fill="${SC.woodDark}"/>
-    <rect x="184" y="214" width="9" height="62" fill="${SC.woodDark}"/><rect x="528" y="214" width="9" height="62" fill="${SC.woodDark}"/>
-    <rect x="432" y="189" width="92" height="7" rx="2" fill="${SC.metal}"/>
-    <path d="M 436 191 L 452 92 L 461 93 L 445 191 Z" fill="${SC.metal}"/>
-    <path d="M 440 186 L 454 98" stroke="${SC.screen}" stroke-width="3"/>
-    <circle cx="452" cy="102" r="3.6" fill="${SC.track}"/>
-    ${cone ? `<path d="M 449 104 L 250 52 M 449 104 L 250 196" stroke="${SC.track}" stroke-width="1.6" stroke-dasharray="5 5" fill="none" opacity="0.7"/>` : ""}
-    <g class="ep-far"></g>
-    <rect x="86" y="96" width="50" height="106" rx="22" fill="${SC.shirt}" transform="rotate(-6 111 149)"/>
-    <rect x="114" y="86" width="14" height="16" rx="5" fill="${SC.skin}"/>
-    <circle cx="124" cy="70" r="24" fill="${SC.skin}"/>
-    <path d="M 100 72 A 24 24 0 0 1 143 55 Q 130 56 122 55 Q 106 58 106 80 Z" fill="${SC.hair}"/>
-    ${eye}
-    ${limb(SHOULDER, { x: ELBOW.x - 3, y: ELBOW.y - 2 }, 22, 18, SC.shirt)}
-    <g class="ep-near"></g>
-    <circle cx="${ELBOW.x}" cy="${ELBOW.y}" r="9" fill="${SC.shirt}"/>
-    <g class="ep-mover"></g>
-    <g class="ep-count"></g>`;
-}
-
-/* angle programs (degrees from upright) */
-const SWING = (t) => 50 + 18 * Math.sin((2 * Math.PI * t) / 2.6);
-const WANDER = (t) => 50 + 18 * clamp(0.62 * Math.sin(2 * Math.PI * 0.37 * t) + 0.3 * Math.sin(2 * Math.PI * 0.83 * t + 1.3)
-                                      + 0.16 * Math.sin(2 * Math.PI * 1.31 * t + 0.4), -1, 1);
-
-function scene(opts) {
-  return { kind: "scene", opts, markup: `<svg class="ep-svg" viewBox="0 0 560 300" role="img" aria-hidden="true">${staticScene(opts)}</svg>` };
-}
-function mockScreen() {
-  return `<svg class="ep-svg ep-mock" viewBox="0 0 170 300" role="img" aria-hidden="true">
-    <rect x="8" y="20" width="154" height="250" rx="14" fill="#0b1220" stroke="#334155" stroke-width="3"/>
-    <line x1="62" y1="58" x2="62" y2="232" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
-    <g class="ep-mock-dyn"></g></svg>`;
-}
-
-/* drive one page's pictures; stops by itself once the page is gone */
-function animate(root, page) {
-  if (typeof requestAnimationFrame === "undefined") return;
-  const near = root.querySelector(".ep-near"), far = root.querySelector(".ep-far"), mover = root.querySelector(".ep-mover");
-  const count = root.querySelector(".ep-count"), mock = root.querySelector(".ep-mock-dyn");
-  const t0 = performance.now();
-  const yOf = (deg) => 58 + ((deg - 32) / 36) * 174;
-  const frame = () => {
-    if (!root.isConnected) return;
-    const t = (performance.now() - t0) / 1000;
-    const prog = page.motion;
-    const target = prog === "static" ? 50 : (prog === "swing" ? SWING : WANDER)(t);
-    const right = prog === "wander" ? WANDER(t - 0.25) : target;   // the Mover trails the ring a little
-    const left = prog === "wander" ? WANDER(t - 0.6) : target;     // the Feeler's copy trails further
-    if (far && page.showFar !== false) far.innerHTML = arm(left, { x: ELBOW.x + FAR_OFFSET.x, y: ELBOW.y + FAR_OFFSET.y }, SC.skinFar).svg;
-    if (near) near.innerHTML = arm(right, ELBOW, SC.skin, { marker: true, t }).svg;
-    if (mover) mover.innerHTML = page.mover ? moverArm(right) : "";
-    if (count && page.counter) {
-      const done = Math.min(3, Math.floor(t / 2.6) % 4);
-      count.innerHTML = [0, 1, 2].map((k) =>
-        `<circle cx="${492 + k * 20}" cy="28" r="7" fill="${k < done ? SC.track : "none"}" stroke="${SC.track}" stroke-width="2.5"/>`).join("");
-    }
-    if (mock) {
-      mock.innerHTML = `
-        <path d="${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => `${k ? "L" : "M"} ${62 + k * 11} ${yOf(WANDER(t + k * 0.11)).toFixed(1)}`).join(" ")}"
-              stroke="#7ab8ff" stroke-width="3" fill="none" opacity="0.6"/>
-        <circle cx="62" cy="${yOf(target).toFixed(1)}" r="16" fill="none" stroke="#7ab8ff" stroke-width="5"/>
-        <circle cx="62" cy="${yOf(right).toFixed(1)}" r="8" fill="#4ade80"/>`;
-    }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-}
 
 function soundRow() {
   const ticks = [0, 1, 2].map((k) => `<rect x="${12 + k * 16}" y="16" width="7" height="18" rx="2" fill="#e2e8f0"/>`).join("");
@@ -571,11 +431,8 @@ const STYLE = `
   #ep-overlay .ep-dots i { width: 10px; height: 10px; border-radius: 50%; background: #334155; display: block; }
   #ep-overlay .ep-dots i.on { background: #8fb4ff; } #ep-overlay .ep-dots i.done { background: #4b5f86; }
   #ep-overlay h2 { font-size: clamp(28px, 3.4vw, 42px); margin: 0 0 14px; font-weight: 700; letter-spacing: -0.01em; }
-  #ep-overlay .ep-panel { background: #e8edf3; border-radius: 22px; padding: 10px 14px; display: inline-flex; gap: 14px;
-    align-items: center; justify-content: center; max-width: 100%; box-sizing: border-box; }
-  #ep-overlay .ep-svg { width: min(600px, 64vw); height: auto; display: block; }
-  #ep-overlay .ep-mock { width: min(170px, 18vw); }
-  #ep-overlay .ep-cap { font-size: clamp(18px, 1.9vw, 22px); color: #cbd5e1; margin: 16px auto 4px; line-height: 1.4; max-width: 760px; }
+  #ep-overlay .ep-cap { font-size: clamp(20px, 2.2vw, 26px); color: #cbd5e1; margin: 8px auto 6px; line-height: 1.5; max-width: 760px; }
+  #ep-overlay .ep-cap p { margin: 0 0 10px; }
   #ep-overlay .ep-cap b.f { color: #f2b134; } #ep-overlay .ep-cap b.m { color: #7ab8ff; } #ep-overlay .ep-cap b.g { color: #4ade80; }
   #ep-overlay .ep-sounds { display: flex; gap: 28px; justify-content: center; margin: 10px 0 2px; color: #cbd5e1; font-size: 16px; }
   #ep-overlay .ep-sounds div { display: flex; flex-direction: column; align-items: center; }
@@ -606,34 +463,30 @@ const FEELER = `<b class="f">FEELER</b>`, MOVER = `<b class="m">MOVER</b>`;
 const STEPS = 6;
 const PAGES = {
   instr_posture: {
-    step: 1, title: "Elbows down, forearms tilted", button: "Check my position", motion: "swing",
-    pics: () => [scene({ cone: true, noUpright: true })],
-    cap: `${FEELER}: tilt toward the screen, never upright. The camera follows the <b class="g">green ring</b>.`,
+    step: 1, title: "Elbows down, forearms tilted", button: "Check my position",
+    cap: `<p>${FEELER}: rest both elbows on the table and tilt both forearms toward the screen.</p>
+          <p>Never hold a forearm straight up. The camera follows the centre of each palm.</p>`,
   },
   instr_calibration: {
-    step: 2, title: "Tilt both forearms three times", button: "Start", motion: "swing", counter: true,
-    pics: () => [scene({})],
-    cap: `${FEELER}: slowly, both arms together, as far as is comfortable.`,
+    step: 2, title: "Tilt both forearms three times", button: "Start",
+    cap: `<p>${FEELER}: slowly, both arms together, as far as is comfortable. Keep both hands in view.</p>`,
   },
   instr_grip: {
-    step: 3, title: "The Mover's grip", button: "Check the grip", motion: "static", mover: true,
-    pics: () => [scene({})],
-    cap: `${MOVER}: hold the middle of the right forearm. Keep the hand free.`,
+    step: 3, title: "The Mover's grip", button: "Check the grip",
+    cap: `<p>${MOVER}: hold the middle of the Feeler's right forearm. Keep the hand free.</p>`,
   },
   instr_mover_practice: {
-    step: 4, title: "Mover practice", button: "Start practice", motion: "wander", mover: true, showFar: false,
-    pics: () => [scene({ eyesClosed: true }), { markup: mockScreen() }],
-    cap: `${MOVER}: roughly keep the dot in the ring. ${FEELER}: eyes closed, right arm relaxed.`,
+    step: 4, title: "Mover practice", button: "Start practice",
+    cap: `<p>${MOVER}: move the Feeler's right forearm so the dot stays near the ring.</p>
+          <p>${FEELER}: eyes closed, right arm relaxed.</p>`,
   },
   instr_practice: {
-    step: 5, title: "Copy with your left forearm", button: "Start practice", motion: "wander", mover: true, speech: true, sounds: true,
-    pics: () => [scene({ blindfold: true })],
-    cap: `${FEELER}: cover your eyes, then copy with your left forearm.`,
+    step: 5, title: "Copy with your left forearm", button: "Start practice", speech: true, sounds: true,
+    cap: `<p>${FEELER}: cover your eyes. Copy the right forearm's movement with your left forearm.</p>`,
   },
   instr_formal: {
-    step: 6, title: "Main trials", button: "Start", motion: null, sounds: true,
-    pics: () => [{ markup: `<div class="ep-big">${FORMAL_TRIAL_COUNT} &times; ${FORMAL_DURATION_SEC} s</div>`, bare: true }],
-    cap: `Rest between trials. The ${MOVER} starts each one.`,
+    step: 6, title: "Main trials", button: "Start", sounds: true, big: `${FORMAL_TRIAL_COUNT} &times; ${FORMAL_DURATION_SEC} s`,
+    cap: `<p>Rest between trials. The ${MOVER} starts each one.</p>`,
   },
 };
 
@@ -642,16 +495,13 @@ function showPage(trial, state) {
   ensureStyle();
   document.getElementById("ep-overlay")?.remove();
   const p = PAGES[trial.page];
-  const pics = p.pics();
   const dots = Array.from({ length: STEPS }, (_, k) => `<i class="${k + 1 === p.step ? "on" : k + 1 < p.step ? "done" : ""}"></i>`).join("");
-  const picHtml = pics.every((x) => x.bare) ? pics.map((x) => x.markup).join("")
-    : `<div class="ep-panel">${pics.map((x) => x.markup).join("")}</div>`;
   const el = document.createElement("div");
   el.id = "ep-overlay";
   el.innerHTML = `<div class="ep-card">
       <div class="ep-dots" aria-label="Step ${p.step} of ${STEPS}">${dots}</div>
       <h2>${p.title}</h2>
-      ${picHtml}
+      ${p.big ? `<div class="ep-big">${p.big}</div>` : ""}
       <div class="ep-cap">${p.cap}</div>
       ${p.sounds ? soundRow() : ""}
       <div class="ep-actions">
@@ -661,7 +511,6 @@ function showPage(trial, state) {
   el.querySelector(".ep-next").addEventListener("click", () => { state.finished = true; }, { once: true });
   el.querySelector(".ep-speak")?.addEventListener("click", () => { state.spoken = (state.spoken ?? 0) + 1; speak(FEELER_SCRIPT); });
   document.body.appendChild(el);
-  if (p.motion) animate(el, p);
 }
 const hidePage = () => { if (typeof document !== "undefined") { document.getElementById("ep-overlay")?.remove(); document.getElementById("ep-skip")?.remove(); } };
 
@@ -1039,5 +888,5 @@ export default {
 /* For tests only; the runner uses the default export. */
 export const __test = {
   calib, trackState, makeCandidates, assignIdentity, assignByLanes, updateTracking, resetTracking, taskU,
-  generateTrajectory, targetAt, liveLag, buildTrials, setupChecks, PAGES, SETUP, TRAJECTORY, arm, moverArm, showPage,
+  generateTrajectory, targetAt, liveLag, buildTrials, setupChecks, PAGES, SETUP, TRAJECTORY, showPage,
 };
