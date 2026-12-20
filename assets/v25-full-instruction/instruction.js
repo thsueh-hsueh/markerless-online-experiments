@@ -39,7 +39,7 @@ export function makeFinalQuestions(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=2',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=3',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=SIZE*2;c.height=SIZE*2;c.setAttribute('aria-hidden','true');return c;
@@ -125,55 +125,56 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   const panel=el('section','fi-panel');overlay.append(panel);document.body.append(overlay);
   const data={stage,startedAt:new Date().toISOString(),lessonViews:[],quizRounds:[],answerLog:[],passed:false,completed:false};
   const started=time();
-  let raf=0, audio=null, closed=false, cleanupAudio=null,onHide=()=>{};
-  const onVisibility=()=>{if(document.hidden)onHide()};
-  document.addEventListener('visibilitychange',onVisibility);
-  const stop=()=>{onHide=()=>{};cancelAnimationFrame(raf);raf=0;if(cleanupAudio)cleanupAudio();cleanupAudio=null; if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null}};
-  const dispose=()=>{if(closed)return;closed=true;stop();document.removeEventListener('visibilitychange',onVisibility);overlay.remove()};
+  let raf=0, audio=null, closed=false, cleanupAudio=null;
+  const stop=()=>{cancelAnimationFrame(raf);raf=0;if(cleanupAudio)cleanupAudio();cleanupAudio=null; if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio.remove();audio=null}};
+  const dispose=()=>{if(closed)return;closed=true;stop();overlay.remove()};
   const finish=()=>{if(closed)return;data.completed=true;data.passed=true;data.elapsedMs=ms(time()-started);dispose();onFinish(data)};
   function reset(){stop();panel.replaceChildren()}
   function title(s){panel.append(el('h1','',s))}
-  function status(text=''){const n=el('p','fi-status',text);n.setAttribute('aria-live','polite');panel.append(n);return n}
   function primary(label,handler,disabled=false){const row=el('div','fi-controls');const b=button(label,handler,'fi-primary');b.disabled=disabled;row.append(b);panel.append(row);return b}
   function completeLesson(view,elapsed,mode){view.completed=true;view.playedMs=ms(elapsed*1000);view.audioMode=mode}
-  // A fixed soundtrack is the animation clock; no synthesized live voice and no auto-loop.
+  // Narration plays once; the visual demonstration then loops silently.
   function lesson(key,after,review=false){
     reset();
     const lesson=narration[key];title(TITLES[key]);
-    const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],completed:false};
+    const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],completed:false,silentLoopMs:0,silentLoops:0};
     data.lessonViews.push(view);
     let art=null;
     if(key!=='intro'){art=simpleHandScene(key!=='constraints');panel.append(art.grid)}
     const captions=el('div','fi-caption-area'+(key==='intro'?' fi-intro-copy':''));
     const lines=lesson.cues.map(c=>el('p','fi-hidden',c.text));captions.append(...lines);captions.setAttribute('aria-live','off');panel.append(captions);
-    const ctrl=el('div','fi-controls');panel.append(ctrl);
-    let played=false,completed=false,mode='audio',running=false,pausedAt=0,clock0=0,run=null,lastCue=-1,generation=0,startLock=false;
-    let audioOk=true;
-    audio=new Audio(new URL(lesson.file,ASSET).href);audio.preload='auto';audio.volume=.85;
-    const msg=status('');
-    // Keep only the action needed at this playback state. After viewing,
-    // Replay is optional and Continue is the sole primary action.
-    const playbackButton=button('Play explanation',()=>{if(!played||completed)begin(false);else togglePause()},'fi-primary');
-    const next=button('Continue',()=>{if(completed){view.viewedMs=ms(time()-pageStart);after()}},'fi-primary');
+    const ctrl=el('div','fi-controls fi-playback');panel.append(ctrl);
+    let played=false,completed=false,mode='audio',running=false,clock0=0,run=null,generation=0,startLock=false,switching=false;
+    let webCtx=null,webSource=null,webReady=null,webClock=0,decoded=null,lastT=0,lastProgress=time(),loopStart=null;
+    const audioUrl=new URL(lesson.file,ASSET).href;
+    audio=new Audio(audioUrl);audio.preload='auto';audio.volume=.85;audio.hidden=true;
+    audio.setAttribute('playsinline','');overlay.append(audio);
+    // Fetch the same fixed recording as a backup for browsers/webviews that
+    // fail HTMLMediaElement playback. Never switch to a different voice.
+    const bytesPromise=typeof fetch==='function'
+      ?fetch(audioUrl).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).catch(()=>null)
+      :Promise.resolve(null);
+    const playbackButton=button('Play explanation',()=>begin(),'fi-primary');
+    const next=button('Continue',()=>{if(completed){recordLoop();view.viewedMs=ms(time()-pageStart);after()}},'fi-primary');
     next.hidden=true;next.disabled=true;
     ctrl.append(playbackButton,next);
     const pageStart=time();
     const player=audio;
-    function getT(){return mode==='audio'?Math.min(lesson.duration,player.currentTime):Math.min(lesson.duration,running?(time()-clock0)/1000:pausedAt)}
-    function render(t,done=false){
+    function getT(){
+      if(mode==='audio')return Math.min(lesson.duration,player.currentTime||0);
+      if(mode==='web_audio'&&webCtx)return Math.min(lesson.duration,Math.max(0,webCtx.currentTime-webClock));
+      return Math.min(lesson.duration,Math.max(0,(time()-clock0)/1000));
+    }
+    function render(t,done=false,repeat=false){
       let active=lesson.cues.findIndex(c=>t>=c.start&&t<c.end);if(active<0)active=t>=lesson.duration?lesson.cues.length-1:0;
-      if(active!==lastCue||done){
-        lastCue=active;
-      }
-      lines.forEach((p,i)=>{p.classList.toggle('fi-hidden',!done&&(t<lesson.cues[i].speechStart));p.classList.toggle('fi-current',!done&&i===active&&t>=lesson.cues[i].speechStart)});
+      lines.forEach((p,i)=>{p.classList.toggle('fi-hidden',!done&&(t<lesson.cues[i].speechStart));p.classList.toggle('fi-current',(!done||repeat)&&i===active&&t>=lesson.cues[i].speechStart)});
       const c=lesson.cues[active],dur=c.end-c.start;
       const u=Math.max(0,Math.min(1,(t-c.start)/dur));
       if(art){
         let l={},r={},task={};
         if(key==='constraints'){
           const hand=active===0?'Left':'Right',a=PHYSICAL[hand],dir=a==='vertical'?(u<.5?'up':'down'):(u<.5?'left':'right');
-          const local=(u%0.5)*2;const offset=done?0:SPAN*.63*Math.sin(Math.PI*local)**2;
-          const opts={axis:a,direction:dir,offset,active:true};
+          const local=(u%0.5)*2;const offset=done&&!repeat?0:SPAN*.63*Math.sin(Math.PI*local)**2;
           // Axial arrow is enough for layer 1. Directional arrow is suppressed.
           drawHand(art.l,'Left',hand==='Left'?{axis:a,active:true}:{active:false});
           drawHand(art.r,'Right',hand==='Right'?{axis:a,active:true}:{active:false});
@@ -182,7 +183,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
           ctx.save();ctx.setLineDash([5,5]);dot(ctx,CENTER,CENTER,25);ctx.restore();
           arrow(ctx,x-v.x*SPAN,y-v.y*SPAN,x+v.x*SPAN,y+v.y*SPAN,GOLD,2);
           drawOpenSourcePalm(ctx,CENTER+DIR[dir].x*offset,CENTER+DIR[dir].y*offset,82,hand,1);
-          if(done){drawHand(art.l,'Left',{axis:'vertical'});drawHand(art.r,'Right',{axis:'horizontal'})}
+          if(done&&!repeat){drawHand(art.l,'Left',{axis:'vertical'});drawHand(art.r,'Right',{axis:'horizontal'})}
         } else if(key==='axes'){
           l={active:active!==2,axis:active===1?'vertical':null};
           r={active:active!==1,axis:active===2?'horizontal':null};
@@ -190,7 +191,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
           drawHand(art.l,'Left',l);drawHand(art.r,'Right',r);drawTask(art.task,task);
         } else {
           const movement=MOVEMENT_LIST[active],[hand,d]=movement.split(':'),target=RULES[movement];
-          const p=done?0:Math.sin(Math.PI*u)**2;
+          const p=done&&!repeat?0:Math.sin(Math.PI*u)**2;
           const opt={direction:d,offset:SPAN*.72*p};
           drawHand(art.l,'Left',hand==='Left'?opt:{active:false});
           drawHand(art.r,'Right',hand==='Right'?opt:{active:false});
@@ -198,46 +199,93 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
         }
       }
     }
+    function recordLoop(){if(loopStart!==null){const elapsed=time()-loopStart;view.silentLoopMs+=ms(elapsed);view.silentLoops+=Math.floor(elapsed/(lesson.duration*1000));loopStart=null}}
+    function haltWeb(){
+      if(webSource){const source=webSource;webSource=null;source.onended=null;try{source.stop()}catch{}try{source.disconnect()}catch{}}
+    }
     function complete(){
       if(!running||closed)return;
-      running=false;startLock=false;cancelAnimationFrame(raf);player.pause();pausedAt=lesson.duration;
-      completed=true;played=true;completeLesson(view,lesson.duration,mode);if(run){run.completed=true;run.endedAt=new Date().toISOString();run.playedMs=ms(lesson.duration*1000)}
-      render(lesson.duration,true);next.disabled=false;next.hidden=false;playbackButton.disabled=false;playbackButton.textContent='Replay';playbackButton.classList.toggle('fi-primary',false);
-      msg.textContent=''; 
+      running=false;switching=false;startLock=false;cancelAnimationFrame(raf);player.pause();haltWeb();
+      completed=true;played=true;completeLesson(view,lesson.duration,mode);
+      if(run){run.completed=true;run.endedAt=new Date().toISOString();run.playedMs=ms(lesson.duration*1000)}
+      render(lesson.duration,true);next.disabled=false;next.hidden=false;
+      playbackButton.hidden=false;playbackButton.disabled=false;playbackButton.textContent='Replay';playbackButton.classList.toggle('fi-primary',false);
+      // Keep visual explanations moving after the first narrated cycle without
+      // ever looping the voice. The introductory text stays on screen.
+      if(art){
+        loopStart=time();
+        const silentLoop=()=>{if(closed||!completed||running)return;render(((time()-loopStart)/1000)%lesson.duration,true,true);raf=requestAnimationFrame(silentLoop)};
+        raf=requestAnimationFrame(silentLoop);
+      }
     }
-    function tick(){if(closed||!running)return;const t=getT();render(t);if(t>=lesson.duration-.025||(mode==='audio'&&player.ended)){complete();return}raf=requestAnimationFrame(tick)}
-    function fallBack(t=0){
-      if(closed)return;
-      player.pause();mode='captions';audioOk=false;pausedAt=t;clock0=time()-t*1000;
-      if(run)run.audioMode='captions_fallback';
-      msg.textContent='Audio unavailable. Please read the synchronized on-screen text.';
-      if(running){cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
-    }
-    async function begin(silent=false){
-      if(startLock||closed)return;
-      startLock=true;
-      const gen=++generation;cancelAnimationFrame(raf);player.pause();try{player.currentTime=0}catch{}
-      completed=false;next.disabled=true;next.hidden=true;played=true;running=true;pausedAt=0;lastCue=-1;mode=silent||!audioOk?'captions':'audio';clock0=time();
-      run={startedAt:new Date().toISOString(),audioMode:mode,muted:player.muted,completed:false};view.playbacks.push(run);
-      playbackButton.disabled=true;playbackButton.classList.toggle('fi-primary',true);playbackButton.textContent='Pause';msg.textContent='';render(0);
-      if(mode==='audio'){try{await player.play()}catch{if(gen===generation&&!closed)fallBack(0)}}
-      if(gen!==generation||closed)return;startLock=false;playbackButton.disabled=false;raf=requestAnimationFrame(tick);
-    }
-    function togglePause(){
-      if(!played||completed||closed||startLock)return;
-      if(running){pausedAt=getT();running=false;cancelAnimationFrame(raf);player.pause();playbackButton.textContent='Resume';playbackButton.disabled=false;return}
-      running=true;playbackButton.disabled=false;playbackButton.textContent='Pause';
-      if(mode==='audio'){player.play().catch(()=>fallBack(pausedAt))}else clock0=time()-pausedAt*1000;
+    function tick(){
+      if(closed||!running||switching)return;
+      const t=getT();render(t);
+      if(t>=lesson.duration-.025||(mode==='audio'&&player.ended)){complete();return}
+      if(t>lastT+.01){lastT=t;lastProgress=time()}
+      else if(mode==='audio'&&time()-lastProgress>8500){fallback('media_stalled',t,generation);return}
+      else if(mode==='web_audio'&&time()-lastProgress>8500){captionFallback('web_audio_stalled',t);return}
       raf=requestAnimationFrame(tick);
     }
-    onHide=()=>{if(running&&!startLock)togglePause()};
-    const err=()=>{if(running&&mode==='audio')fallBack(getT())};
+    function captionFallback(reason,t){
+      if(closed||!running)return;
+      haltWeb();player.pause();mode='captions';switching=false;startLock=false;
+      clock0=time()-Math.max(0,t)*1000;lastT=t;lastProgress=time();
+      if(run){run.audioMode='captions_fallback';run.audioFailure=reason}
+      // Do not add an intrusive warning to the teaching screen. The complete
+      // timed captions remain available, and every Replay retries the audio.
+      cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
+    }
+    function unlockWebAudio(){
+      const AC=globalThis.AudioContext||globalThis.webkitAudioContext;
+      if(!AC)return Promise.resolve(false);
+      try{
+        if(!webCtx||webCtx.state==='closed')webCtx=new AC();
+        return Promise.resolve(webCtx.resume()).then(()=>webCtx?.state==='running').catch(()=>false);
+      }catch{return Promise.resolve(false)}
+    }
+    async function fallback(reason,t,gen){
+      if(closed||!running||switching||gen!==generation||mode!=='audio')return;
+      switching=true;cancelAnimationFrame(raf);player.pause();if(run)run.mediaFailure=reason;
+      try{
+        const buffer=await Promise.race([
+          (async()=>{if(!await webReady||!webCtx)throw Error('Web Audio unavailable');if(decoded)return decoded;
+            const bytes=await bytesPromise;if(!bytes)throw Error('Audio fetch failed');
+            decoded=await new Promise((res,rej)=>{const result=webCtx.decodeAudioData(bytes.slice(0),res,rej);if(result?.then)result.then(res,rej)});return decoded})(),
+          new Promise((_,reject)=>setTimeout(()=>reject(Error('Audio backup timed out')),5500))
+        ]);
+        if(gen!==generation||closed||!running)return;
+        if(webCtx.state!=='running')throw Error('Audio context suspended');
+        haltWeb();const source=webCtx.createBufferSource();source.buffer=buffer;
+        const gain=webCtx.createGain();gain.gain.value=.85;source.connect(gain);gain.connect(webCtx.destination);
+        const offset=Math.min(Math.max(0,t),Math.max(0,buffer.duration-.03));
+        webSource=source;webClock=webCtx.currentTime-offset;
+        mode='web_audio';if(run)run.audioMode=mode;switching=false;startLock=false;lastT=t;lastProgress=time();
+        source.onended=()=>{if(webSource===source&&running&&mode==='web_audio')complete()};
+        source.start(0,offset);raf=requestAnimationFrame(tick);
+      }catch(e){if(gen===generation&&!closed&&running)captionFallback(e?.message||reason,t)}
+    }
+    function begin(){
+      if(startLock||closed||running)return;
+      startLock=true;recordLoop();const gen=++generation;cancelAnimationFrame(raf);haltWeb();player.pause();try{player.currentTime=0}catch{}
+      completed=false;next.disabled=true;next.hidden=true;played=true;running=true;switching=false;mode='audio';clock0=time();lastT=0;lastProgress=time();
+      run={startedAt:new Date().toISOString(),audioMode:mode,muted:false,completed:false};view.playbacks.push(run);
+      // No Pause, Resume, or Mute controls; Replay becomes available only
+      // after a complete initial cycle. Explicit click unlocks mobile audio.
+      playbackButton.hidden=true;playbackButton.disabled=true;render(0);
+      if(player.error){try{player.load()}catch{}}
+      // Kick both the ordinary playback request and the backup unlock in
+      // this user-initiated event to respect mobile autoplay restrictions.
+      let attempt;
+      try{attempt=player.play()}catch(e){attempt=Promise.reject(e)}
+      webReady=unlockWebAudio();startLock=false;
+      Promise.resolve(attempt).catch(e=>{if(gen===generation&&!closed)fallback(e?.name||'media_play_failed',getT(),gen)});
+      raf=requestAnimationFrame(tick);
+    }
+    const err=()=>{if(running&&mode==='audio')fallback('media_error_'+(player.error?.code??'unknown'),getT(),generation)};
     player.addEventListener('error',err);
     const ended=()=>{if(mode==='audio')complete()};player.addEventListener('ended',ended);
-    let watchdog=null,lastT=0,lastProgress=time();
-    const checkProgress=()=>{if(closed)return;if(running&&mode==='audio'&&!player.paused){if(player.currentTime>lastT+.01){lastT=player.currentTime;lastProgress=time()}else if(time()-lastProgress>4000)fallBack(player.currentTime)}else{lastT=player.currentTime;lastProgress=time()}watchdog=setTimeout(checkProgress,500)};
-    watchdog=setTimeout(checkProgress,500);
-    cleanupAudio=()=>{generation++;clearTimeout(watchdog);player.removeEventListener('error',err);player.removeEventListener('ended',ended)};
+    cleanupAudio=()=>{generation++;recordLoop();haltWeb();player.removeEventListener('error',err);player.removeEventListener('ended',ended);if(webCtx){try{webCtx.close().catch(()=>{})}catch{}webCtx=null}};
     render(0);
   }
   function review(key,message,retry){

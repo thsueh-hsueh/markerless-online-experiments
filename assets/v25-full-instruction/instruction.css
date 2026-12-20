@@ -44,8 +44,8 @@
 #fi-v25-overlay .fi-caption-area p.fi-hidden {display:none}
 #fi-v25-overlay .fi-intro-copy {min-height:clamp(180px,30vh,280px); justify-content:center; gap:16px}
 #fi-v25-overlay .fi-intro-copy p {font-size:clamp(20px,2.4vw,28px);line-height:1.5}
-#fi-v25-overlay [hidden],#fi-v25-overlay .fi-status:empty {display:none!important}
-#fi-v25-overlay .fi-status { margin:0; font-size:clamp(13px,1.6vw,17px);color:var(--fi-muted);line-height:1.45}
+#fi-v25-overlay [hidden] {display:none!important}
+#fi-v25-overlay .fi-playback {min-height:48px}
 #fi-v25-overlay .fi-review {width:min(700px,100%);align-self:center;background:var(--fi-panel);border:1px solid var(--fi-border);padding:clamp(20px,4vw,36px);border-radius:18px;display:flex;flex-direction:column;gap:18px}
 #fi-v25-overlay .fi-review p {font-size:clamp(17px,2vw,22px);line-height:1.45;margin:0;color:var(--fi-text)}
 @media (max-width:700px) {
