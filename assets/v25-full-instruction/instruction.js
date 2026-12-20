@@ -1,7 +1,7 @@
 /* V25 Full Instruction teaching and explicit-knowledge assessment.
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
-import narration from './narration.js?v=7';
+import narration from './narration.js?v=8';
 import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=6';
 
 const ASSET = new URL('./',import.meta.url);
@@ -17,12 +17,12 @@ const INVERSE=Object.fromEntries(Object.entries(RULES).map(([movement,target])=>
 const PHYSICAL={Left:'vertical',Right:'horizontal'};
 const AXIS_RULES={horizontal:'Left:vertical',vertical:'Right:horizontal'};
 const MOVEMENT_LIST=['Left:up','Left:down','Right:right','Right:left'];
-const TITLES={intro:'Learn the new controls',constraints:'Learn how to move your hands',axes:'Learn how each hand controls the cursor',directions:'Learn the movement rules'};
+const TITLES={constraints:'Layer 1: Learn which directions each hand can move',axes:'Layer 2: Learn which cursor axis each hand controls',directions:"Layer 3: Learn how each hand movement changes the cursor's direction"};
 // Concise on-screen rules; the original full narration and cue timing stay unchanged.
 const VISUAL_CAPTIONS={
-  constraints:['Left hand: up/down only','Right hand: left/right only'],
-  axes:['Each hand controls a different cursor axis','Left hand up/down → cursor left/right','Right hand left/right → cursor up/down'],
-  directions:['Left hand up → cursor right','Left hand down → cursor left','Right hand right → cursor up','Right hand left → cursor down']
+  constraints:['Layer 1: Learn which directions each hand can move','Left hand: up/down only','Right hand: left/right only'],
+  axes:['Layer 2: Learn which cursor axis each hand controls','Left hand up/down → cursor left/right','Right hand left/right → cursor up/down'],
+  directions:["Layer 3: Learn how each hand movement changes the cursor's direction",'Left hand up → cursor right','Left hand down → cursor left','Right hand right → cursor up','Right hand left → cursor down']
 };
 const SIZE=300, CENTER=150, SPAN=96;
 // Render vector-style diagrams at a high backing resolution, not as scaled screenshots.
@@ -59,7 +59,7 @@ export function makeFinalQuestions(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=7',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=8',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
@@ -164,13 +164,20 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   function title(s){panel.append(el('h1','',s))}
   function primary(label,handler,disabled=false){const row=el('div','fi-controls');const b=button(label,handler,'fi-primary');b.disabled=disabled;row.append(b);panel.append(row);return b}
   function completeLesson(view,elapsed,mode){view.completed=true;view.playedMs=ms(elapsed*1000);view.audioMode=mode}
+  function playPrompt(key){
+    const prompt=narration.prompts?.[key];if(!prompt)return;
+    const clip=new Audio(new URL(prompt.file,ASSET).href);audio=clip;clip.preload='auto';clip.volume=.85;clip.hidden=true;
+    clip.setAttribute('playsinline','');overlay.append(clip);
+    clip.addEventListener('ended',()=>{if(audio===clip)audio=null;clip.remove()},{once:true});
+    try{Promise.resolve(clip.play()).catch(()=>{})}catch{}
+  }
   // Narration and its visual demonstration run together once, then freeze.
   function lesson(key,after,review=false){
     reset();
     const lesson=narration[key];
     // Keep each explanation to a single visual focus: the spoken sentence
     // occupies the same position as the title instead of accumulating below.
-    const heading=el('h1',key==='intro'?'':'fi-lesson-heading',TITLES[key]);panel.append(heading);
+    const heading=key==='intro'?null:el('h1','fi-lesson-heading',TITLES[key]);if(heading)panel.append(heading);
     if(key!=='intro')panel.classList.toggle('fi-visual-lesson',true);
     const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],completed:false,silentLoopMs:0,silentLoops:0};
     data.lessonViews.push(view);
@@ -203,7 +210,12 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       return Math.min(lesson.duration,Math.max(0,(time()-clock0)/1000));
     }
     function render(t,done=false){
-      let active=lesson.cues.findIndex(c=>t>=c.start&&t<c.end);if(active<0)active=t>=lesson.duration?lesson.cues.length-1:0;
+      let active;
+      if(key==='intro'){
+        active=0;for(let i=0;i<lesson.cues.length;i++)if(t>=lesson.cues[i].speechStart)active=i;
+      }else{
+        active=lesson.cues.findIndex(c=>t>=c.start&&t<c.end);if(active<0)active=t>=lesson.duration?lesson.cues.length-1:0;
+      }
       lines.forEach((p,i)=>{p.classList.toggle('fi-hidden',!done&&(t<lesson.cues[i].speechStart));p.classList.toggle('fi-current',!done&&i===active&&t>=lesson.cues[i].speechStart)});
       const c=lesson.cues[active],dur=c.end-c.start;
       if(art){
@@ -215,7 +227,8 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       if(art){
         let l={},r={},task={};
         if(key==='constraints'){
-          const hand=active===0?'Left':'Right',a=PHYSICAL[hand];
+          if(active===0){drawHand(art.l,'Left');drawHand(art.r,'Right');return}
+          const hand=active===1?'Left':'Right',a=PHYSICAL[hand];
           // Two separate outward examples (up then down / left then right).
           // Each freezes at the endpoint, then resets for the next example.
           const axisOffset=axisReachOffset(elapsed,dur,SPAN*.62);
@@ -231,7 +244,8 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
           task={axis:active===1?'horizontal':active===2?'vertical':null,emphasis:true};
           drawHand(art.l,'Left',l);drawHand(art.r,'Right',r);drawTask(art.task,task);
         } else {
-          const movement=MOVEMENT_LIST[active],[hand,d]=movement.split(':'),target=RULES[movement];
+          if(active===0){drawHand(art.l,'Left');drawHand(art.r,'Right');drawTask(art.task,{emphasis:true});return}
+          const movement=MOVEMENT_LIST[active-1],[hand,d]=movement.split(':'),target=RULES[movement];
           const p=outwardProgress(elapsed,dur);
           const opt={direction:d,offset:SPAN*.72*p};
           drawHand(art.l,'Left',hand==='Left'?opt:{active:false});
@@ -342,7 +356,14 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     reset();title('Let’s review again.');primary('Continue',()=>lesson(key,retry,true));
   }
   function logAnswer(type,answer){data.answerLog.push({roundType:type,round:data.quizRounds.length+1,...answer});return answer}
-  function passCheck(){reset();title('Correct.');primary('Continue',finish)}
+  function passCheck(){
+    reset();
+    const reward=el('div','fi-reward');reward.setAttribute('aria-label','Great job');
+    const burst=el('div','fi-reward-burst');
+    for(let i=0;i<12;i++){const spark=el('span','fi-reward-spark');spark.style.setProperty('--i',i);burst.append(spark)}
+    burst.append(el('div','fi-reward-check','✓'));reward.append(burst);panel.append(reward);
+    title('Great job!');primary('Continue',finish)
+  }
   function markRound(type,answers){
     const score=answers.filter(a=>a.correct).length;
     const round={type,round:data.quizRounds.length+1,answers,score,total:answers.length,passed:score===answers.length,submittedAt:new Date().toISOString()};
@@ -359,13 +380,13 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
         const b=axisButton(ax,()=>{selected[hand]=ax;changes[hand].push({value:ax,rtMs:ms(time()-t0)});choiceNodes.forEach(({b,k})=>setPressed(b,k===ax));confirm.disabled=!(selected.Left&&selected.Right)});
         b.setAttribute('aria-label',hand+' hand '+ax+' axis');setPressed(b,false);choiceNodes.push({b,k:ax});opts.append(b);buttons.push(b);
       }box.append(opts);g.append(box);
-    }panel.append(g);const confirm=primary('Confirm',()=>{
+    }panel.append(g);playPrompt('constraints');const confirm=primary('Confirm',()=>{
       const answers=HANDS.map(hand=>logAnswer('constraints',{...questionRecord({type:'constraint',hand,correct:correctAxis(hand)},selected[hand],t0,changes[hand]),firstSelectionTimeMs:changes[hand][0]?.rtMs??null}));
       if(markRound('constraints',answers)){passCheck()}else review('constraints',constraintsCheck);
     },true);
   }
   function axisChoice(q,onAnswer,index,total){
-    reset();title('Which hand movement controls the highlighted cursor axis?');
+    reset();title('Click the hand movement that controls the highlighted cursor axis.');
     const g=scene(false,true),t0=time(),changes=[];let selected=null;
     const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Highlighted cursor '+q.axis+' axis');drawTask(task.c,{axis:q.axis});g.append(task.box);
     const all=[];
@@ -377,7 +398,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
         b.setAttribute('aria-label',hand+' hand '+ax+' axis');setPressed(b,false);all.push({b,key});opts.append(b)
       }box.append(opts);g.append(box);
     }
-    panel.append(g);
+    panel.append(g);playPrompt('axes');
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function axesCheck(){
@@ -387,7 +408,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     }ask();
   }
   function inverseChoice(q,onAnswer,index,total){
-    reset();title('Which hand movement will move the cursor to the gem?');
+    reset();title('Click the correct hand movement to move the cursor to the gem.');
     const g=scene(),t0=time(),changes=[];let selected=null;const all=[];
     for(const hand of HANDS){
       const box=el('div','fi-card');panelTitle(box,hand.toUpperCase()+' HAND');
@@ -399,11 +420,11 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
         b.setAttribute('aria-label',hand+' hand '+d);setPressed(b,false);all.push({b,key});grid.append(b);
       }box.append(grid);g.append(box)
     }
-    const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Gem at '+q.target+' target');drawTask(task.c,{target:q.target});g.append(task.box);panel.append(g);
+    const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Gem at '+q.target+' target');drawTask(task.c,{target:q.target});g.append(task.box);panel.append(g);playPrompt('inverse');
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function forwardChoice(q,onAnswer,index,total){
-    reset();title('Where will the cursor move when you make this hand movement?');
+    reset();title('Click the direction the cursor will move.');
     const [moving,d]=q.movement.split(':'),l=handCard('Left'),r=handCard('Right'),task=taskCard(),g=scene(),changes=[];
     g.setAttribute('aria-label',moving+' hand moving '+d);task.map.setAttribute('role','group');task.map.setAttribute('aria-label','Select cursor outcome');g.append(l.box,r.box,task.box);panel.append(g);drawTask(task.c,{forward:true});
     const t0=time();let selected=null;const all=[];
@@ -415,19 +436,16 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     const animate=()=>{const elapsed=((time()-t0)%2400)/1000,p=outwardProgress(elapsed,2.4);
       drawHand(l.c,'Left',moving==='Left'?{direction:d,offset:SPAN*.72*p}:{active:false});
       drawHand(r.c,'Right',moving==='Right'?{direction:d,offset:SPAN*.72*p}:{active:false});raf=requestAnimationFrame(animate)};
-    animate();
+    animate();playPrompt('forward');
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function finalCheck(){
-    reset();title('Check your understanding');
-    const prompt=el('p','fi-question','Take your time and answer each question carefully.');panel.append(prompt);
+    reset();title('Let’s check your understanding!');
+    const prompt=el('p','fi-question','Use what you learned to answer each question.');panel.append(prompt);playPrompt('final');
     const qs=makeFinalQuestions(),answers=[];
     primary('Begin',ask);
     function ask(){const index=answers.length;if(index===qs.length){
-      if(markRound('final',answers)){
-        reset();title('Knowledge check complete');panel.append(el('p','fi-question','You have completed the knowledge check.'));
-        primary('Continue',finish);
-      }else review('directions',finalCheck);
+      if(markRound('final',answers))passCheck();else review('directions',finalCheck);
       return
     }
       const q=qs[index],reply=a=>{answers.push(logAnswer('final',a));ask()};

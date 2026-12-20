@@ -48,6 +48,25 @@
 #fi-v25-overlay .fi-playback {min-height:48px}
 #fi-v25-overlay .fi-review {width:min(700px,100%);align-self:center;background:var(--fi-panel);border:1px solid var(--fi-border);padding:clamp(20px,4vw,36px);border-radius:18px;display:flex;flex-direction:column;gap:18px}
 #fi-v25-overlay .fi-review p {font-size:clamp(17px,2vw,22px);line-height:1.45;margin:0;color:var(--fi-text)}
+#fi-v25-overlay .fi-reward {height:164px;display:grid;place-items:center;align-self:center}
+#fi-v25-overlay .fi-reward-burst {position:relative;width:154px;height:154px;display:grid;place-items:center}
+#fi-v25-overlay .fi-reward-check {
+  width:88px;height:88px;border-radius:50%;display:grid;place-items:center;
+  color:#09182a;background:var(--fi-gold);font:900 49px/1 system-ui,sans-serif;
+  box-shadow:0 0 0 8px rgba(244,211,138,.12),0 12px 34px rgba(244,211,138,.25);
+  animation:fi-reward-pop .7s cubic-bezier(.2,.9,.25,1.25) both;
+}
+#fi-v25-overlay .fi-reward-spark {
+  --angle:calc(var(--i) * 30deg);position:absolute;left:50%;top:50%;width:8px;height:8px;
+  margin:-4px;border-radius:50%;background:var(--fi-gold);opacity:0;
+  animation:fi-reward-spark .95s calc(var(--i) * 18ms) ease-out both;
+}
+@keyframes fi-reward-pop {0%{transform:scale(.35);opacity:0}65%{transform:scale(1.09);opacity:1}100%{transform:scale(1)}}
+@keyframes fi-reward-spark {
+  0%{transform:rotate(var(--angle)) translateY(-18px) scale(.2);opacity:0}
+  28%{opacity:1}
+  100%{transform:rotate(var(--angle)) translateY(-74px) scale(1);opacity:0}
+}
 @media (max-width:700px) {
  #fi-v25-overlay .fi-scene:not(.fi-hands-only) {grid-template-columns:repeat(2,minmax(0,1fr))}
  #fi-v25-overlay .fi-task {grid-column:1/-1}
@@ -68,7 +87,11 @@
  #fi-v25-overlay .fi-caption-area p {font-size:17px}
  #fi-v25-overlay .fi-intro-copy {min-height:200px;gap:12px}
 }
-@media (prefers-reduced-motion:reduce){#fi-v25-overlay button{transition:none}}
+@media (prefers-reduced-motion:reduce){
+ #fi-v25-overlay button{transition:none}
+ #fi-v25-overlay .fi-reward-check{animation:none}
+ #fi-v25-overlay .fi-reward-spark{display:none}
+}
 
 /* Single reading focus and crisp, centered movement choices. */
 #fi-v25-overlay .fi-lesson-heading {
