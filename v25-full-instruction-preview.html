@@ -4,37 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>V25 Full Instruction — Researcher Preview</title>
-<link rel="stylesheet" href="assets/v25-full-instruction/instruction.css">
-<style>html,body{margin:0;background:#071225;min-height:100%;font-family:system-ui;color:#f5f7ff}#fi-v25-preview-nav a{color:#f4d38a;text-decoration:none}#fi-v25-preview-nav a:hover{text-decoration:underline}</style>
+<link rel="stylesheet" href="assets/v25-full-instruction/instruction.css?v=2" data-fi-v25-style="1">
+<style>html,body{margin:0;background:#071225;min-height:100%;font-family:system-ui;color:#f5f7ff}</style>
 </head>
 <body>
-<nav id="fi-v25-preview-nav" aria-label="Researcher preview controls">
- <span>Preview · No camera or data upload</span><span class="fi-preview-spacer"></span>
- <select id="preview-stage" aria-label="Jump to instruction screen">
-  <option value="intro">Introduction</option>
-  <option value="constraints">Movement constraints</option>
-  <option value="constraints-check">Movement quiz</option>
-  <option value="axes">Axis mapping</option>
-  <option value="axes-check">Axis quiz</option>
-  <option value="directions">Direction mapping</option>
-  <option value="final-check">Final knowledge check</option>
-  <option value="ready">Start experiment</option>
- </select>
-</nav>
 <script type="module">
- import {mountInstruction,STAGES} from './assets/v25-full-instruction/instruction.js';
+ import {mountInstruction,STAGES} from './assets/v25-full-instruction/instruction.js?v=2';
  let active=null;
- const select=document.getElementById('preview-stage');
  function go(stage){
-   active?.dispose();select.value=stage;
+   active?.dispose();
    active=mountInstruction(stage,{preview:true,onFinish:()=>{
      const index=STAGES.indexOf(stage);
-     if(index===STAGES.length-1){document.body.insertAdjacentHTML('beforeend','<div id="preview-done" style="position:fixed;inset:46px 0 0;display:grid;place-items:center;text-align:center;padding:24px"><div><h1>Instruction preview complete</h1><p>No experiment data was collected.</p><a id="restart" href="?page=intro" style="color:#f4d38a">Restart preview</a></div></div>');return}
+     if(index===STAGES.length-1){document.body.insertAdjacentHTML('beforeend','<div id="preview-done" style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px"><div><h1>Preview complete</h1><a id="restart" href="?page=intro" style="color:#f4d38a">Restart</a></div></div>');return}
      go(STAGES[index+1])
    }});
    document.getElementById('preview-done')?.remove();
  }
- select.addEventListener('change',()=>go(select.value));
  const requested=new URLSearchParams(location.search).get('page');
  go(STAGES.includes(requested)?requested:'intro');
 </script>

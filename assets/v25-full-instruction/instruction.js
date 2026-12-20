@@ -39,7 +39,7 @@ export function makeFinalQuestions(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=2',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=SIZE*2;c.height=SIZE*2;c.setAttribute('aria-hidden','true');return c;
@@ -101,10 +101,6 @@ function centerHand(hand){
   const c=cnv('fi-center-hand'); drawHand(c,hand,{size:230,showHome:false});return c;
 }
 function palmPreview(c,hand,size=160){drawHand(c,hand,{size,showHome:false})}
-function progress(label){
-  const p=el('div','fi-progress'),track=el('div','fi-progress-track'),fill=el('div','fi-progress-fill'),txt=el('span','fi-progress-text',label);
-  track.append(fill);p.append(track,txt);return {p,fill,txt};
-}
 function movementError(q,response){
   if(q.type==='inverse'){
     const [h,d]=String(response).split(':'),[ch,cd]=q.correct.split(':');
@@ -125,7 +121,7 @@ function questionRecord(q,response,t0,changes=[]){
 export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   ensureStyle();
   const existing=document.getElementById('fi-v25-overlay');existing?.remove();
-  const overlay=el('div',preview?'fi-preview':'');overlay.id='fi-v25-overlay';overlay.setAttribute('role','main');
+  const overlay=el('div');overlay.id='fi-v25-overlay';overlay.setAttribute('role','main');
   const panel=el('section','fi-panel');overlay.append(panel);document.body.append(overlay);
   const data={stage,startedAt:new Date().toISOString(),lessonViews:[],quizRounds:[],answerLog:[],passed:false,completed:false};
   const started=time();
@@ -150,17 +146,17 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     if(key!=='intro'){art=simpleHandScene(key!=='constraints');panel.append(art.grid)}
     const captions=el('div','fi-caption-area'+(key==='intro'?' fi-intro-copy':''));
     const lines=lesson.cues.map(c=>el('p','fi-hidden',c.text));captions.append(...lines);captions.setAttribute('aria-live','off');panel.append(captions);
-    const pr=progress('0%');panel.append(pr.p);
     const ctrl=el('div','fi-controls');panel.append(ctrl);
     let played=false,completed=false,mode='audio',running=false,pausedAt=0,clock0=0,run=null,lastCue=-1,generation=0,startLock=false;
     let audioOk=true;
     audio=new Audio(new URL(lesson.file,ASSET).href);audio.preload='auto';audio.volume=.85;
     const msg=status('');
-    const playbackButton=button('Play explanation',()=>begin(false));
-    const pauseBtn=button('Pause',()=>togglePause());pauseBtn.disabled=true;
-    const muteBtn=button('Mute',()=>{if(!audio)return;audio.muted=!audio.muted;muteBtn.textContent=audio.muted?'Unmute':'Mute';if(run)run.muteChanges=(run.muteChanges||[]).concat({atMs:ms(time()-started),muted:audio.muted})});
-    ctrl.append(playbackButton,pauseBtn,muteBtn);
-    const next=primary('Continue',()=>{if(completed){view.viewedMs=ms(time()-pageStart);after()}},true);
+    // Keep only the action needed at this playback state. After viewing,
+    // Replay is optional and Continue is the sole primary action.
+    const playbackButton=button('Play explanation',()=>{if(!played||completed)begin(false);else togglePause()},'fi-primary');
+    const next=button('Continue',()=>{if(completed){view.viewedMs=ms(time()-pageStart);after()}},'fi-primary');
+    next.hidden=true;next.disabled=true;
+    ctrl.append(playbackButton,next);
     const pageStart=time();
     const player=audio;
     function getT(){return mode==='audio'?Math.min(lesson.duration,player.currentTime):Math.min(lesson.duration,running?(time()-clock0)/1000:pausedAt)}
@@ -201,13 +197,12 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
           drawTask(art.task,{target,offset:SPAN*p});
         }
       }
-      pr.fill.style.width=(100*t/lesson.duration)+'%';pr.txt.textContent=Math.min(100,Math.floor(100*t/lesson.duration))+'%';
     }
     function complete(){
       if(!running||closed)return;
       running=false;startLock=false;cancelAnimationFrame(raf);player.pause();pausedAt=lesson.duration;
       completed=true;played=true;completeLesson(view,lesson.duration,mode);if(run){run.completed=true;run.endedAt=new Date().toISOString();run.playedMs=ms(lesson.duration*1000)}
-      render(lesson.duration,true);next.disabled=false;playbackButton.disabled=false;playbackButton.textContent='Replay';pauseBtn.disabled=true;pauseBtn.textContent='Pause';
+      render(lesson.duration,true);next.disabled=false;next.hidden=false;playbackButton.disabled=false;playbackButton.textContent='Replay';playbackButton.classList.toggle('fi-primary',false);
       msg.textContent=''; 
     }
     function tick(){if(closed||!running)return;const t=getT();render(t);if(t>=lesson.duration-.025||(mode==='audio'&&player.ended)){complete();return}raf=requestAnimationFrame(tick)}
@@ -222,16 +217,16 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       if(startLock||closed)return;
       startLock=true;
       const gen=++generation;cancelAnimationFrame(raf);player.pause();try{player.currentTime=0}catch{}
-      completed=false;next.disabled=true;played=true;running=true;pausedAt=0;lastCue=-1;mode=silent||!audioOk?'captions':'audio';clock0=time();
+      completed=false;next.disabled=true;next.hidden=true;played=true;running=true;pausedAt=0;lastCue=-1;mode=silent||!audioOk?'captions':'audio';clock0=time();
       run={startedAt:new Date().toISOString(),audioMode:mode,muted:player.muted,completed:false};view.playbacks.push(run);
-      playbackButton.disabled=true;playbackButton.textContent='Replay';pauseBtn.disabled=false;pauseBtn.textContent='Pause';msg.textContent='';render(0);
+      playbackButton.disabled=true;playbackButton.classList.toggle('fi-primary',true);playbackButton.textContent='Pause';msg.textContent='';render(0);
       if(mode==='audio'){try{await player.play()}catch{if(gen===generation&&!closed)fallBack(0)}}
-      if(gen!==generation||closed)return;startLock=false;raf=requestAnimationFrame(tick);
+      if(gen!==generation||closed)return;startLock=false;playbackButton.disabled=false;raf=requestAnimationFrame(tick);
     }
     function togglePause(){
       if(!played||completed||closed||startLock)return;
-      if(running){pausedAt=getT();running=false;cancelAnimationFrame(raf);player.pause();pauseBtn.textContent='Resume';playbackButton.disabled=false;return}
-      running=true;playbackButton.disabled=true;pauseBtn.textContent='Pause';
+      if(running){pausedAt=getT();running=false;cancelAnimationFrame(raf);player.pause();playbackButton.textContent='Resume';playbackButton.disabled=false;return}
+      running=true;playbackButton.disabled=false;playbackButton.textContent='Pause';
       if(mode==='audio'){player.play().catch(()=>fallBack(pausedAt))}else clock0=time()-pausedAt*1000;
       raf=requestAnimationFrame(tick);
     }
@@ -286,7 +281,6 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       }box.append(opts);g.append(box);
     }
     const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Highlighted cursor '+q.axis+' axis');drawTask(task.c,{axis:q.axis});g.append(task.box);panel.append(g);
-    panel.append(el('p','fi-sub',`Question ${index+1} of ${total}`));
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function axesCheck(){
@@ -309,7 +303,6 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       }box.append(grid);g.append(box)
     }
     const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Gem at '+q.target+' target');drawTask(task.c,{target:q.target});g.append(task.box);panel.append(g);
-    panel.append(el('p','fi-sub',`Question ${index+1} of ${total}`));
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function forwardChoice(q,onAnswer,index,total){
@@ -325,7 +318,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     const animate=()=>{const u=((time()-t0)%2400)/2400,p=Math.sin(Math.PI*u)**2;
       drawHand(l.c,'Left',moving==='Left'?{direction:d,offset:SPAN*.72*p}:{active:false});
       drawHand(r.c,'Right',moving==='Right'?{direction:d,offset:SPAN*.72*p}:{active:false});raf=requestAnimationFrame(animate)};
-    animate();panel.append(el('p','fi-sub',`Question ${index+1} of ${total}`));
+    animate();
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function finalCheck(){
