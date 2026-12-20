@@ -1,7 +1,7 @@
 /* V25 Full Instruction teaching and explicit-knowledge assessment.
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
-import narration from './narration.js?v=6';
+import narration from './narration.js?v=7';
 import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=6';
 
 const ASSET = new URL('./',import.meta.url);
@@ -27,7 +27,19 @@ const VISUAL_CAPTIONS={
 const SIZE=300, CENTER=150, SPAN=96;
 // Render vector-style diagrams at a high backing resolution, not as scaled screenshots.
 const RESOLUTION=Math.min(4,Math.max(3,globalThis.devicePixelRatio||1));
-const time=()=>performance.now();
+// Each reach begins at home, moves outward, then freezes at its endpoint.
+ // A new reach resets directly to home; there is no animated return path.
+ function outwardProgress(elapsed,duration){
+   const homeHold=Math.min(.30,duration*.16);
+   const moveTime=Math.min(1.35,duration*.52);
+   const q=Math.max(0,Math.min(1,(elapsed-homeHold)/moveTime));
+   return q*q*(3-2*q);
+ }
+ function axisReachOffset(elapsed,duration,span){
+   const half=duration/2,second=elapsed>=half;
+   return (second?1:-1)*span*outwardProgress(second?elapsed-half:elapsed,half);
+ }
+ const time=()=>performance.now();
 const ms=v=>Math.round(v);
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls) node.className=cls;if(text!==undefined)node.textContent=text;return node};
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
@@ -38,7 +50,7 @@ const vec=(d,m=1)=>({x:DIR[d].x*m,y:DIR[d].y*m});
 const correctAxis=hand=>PHYSICAL[hand];
 
 export const STAGES=Object.freeze(['intro','constraints','constraints-check','axes','axes-check','directions','final-check','ready']);
-export {RULES,AXIS_RULES,PHYSICAL,INVERSE};
+export {RULES,AXIS_RULES,PHYSICAL,INVERSE,outwardProgress,axisReachOffset};
 export function makeFinalQuestions(){
   const first=shuffle(DIRECTIONS),second=shuffle(DIRECTIONS);
   if(second[0]===first.at(-1)) second.push(second.shift());
@@ -47,7 +59,7 @@ export function makeFinalQuestions(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=6',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=7',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
@@ -152,7 +164,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   function title(s){panel.append(el('h1','',s))}
   function primary(label,handler,disabled=false){const row=el('div','fi-controls');const b=button(label,handler,'fi-primary');b.disabled=disabled;row.append(b);panel.append(row);return b}
   function completeLesson(view,elapsed,mode){view.completed=true;view.playedMs=ms(elapsed*1000);view.audioMode=mode}
-  // Narration plays once; the visual demonstration then loops silently.
+  // Narration and its visual demonstration run together once, then freeze.
   function lesson(key,after,review=false){
     reset();
     const lesson=narration[key];
@@ -169,7 +181,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     if(key==='intro'){captions.append(...lines);captions.setAttribute('aria-live','off');panel.append(captions);}
     const ctrl=el('div','fi-controls fi-playback');panel.append(ctrl);
     let played=false,completed=false,mode='audio',running=false,clock0=0,run=null,generation=0,startLock=false,switching=false;
-    let webCtx=null,webSource=null,webReady=null,webClock=0,decoded=null,lastT=0,lastProgress=time(),loopStart=null;
+    let webCtx=null,webSource=null,webReady=null,webClock=0,decoded=null,lastT=0,lastProgress=time();
     const audioUrl=new URL(lesson.file,ASSET).href;
     audio=new Audio(audioUrl);audio.preload='auto';audio.volume=.85;audio.hidden=true;
     audio.setAttribute('playsinline','');overlay.append(audio);
@@ -180,7 +192,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       :Promise.resolve(null);
     const playbackButton=button('Continue',()=>begin(false),'fi-primary');
     playbackButton.hidden=true;playbackButton.disabled=true;
-    const next=button('Continue',()=>{if(completed){recordLoop();view.viewedMs=ms(time()-pageStart);after()}},'fi-primary');
+    const next=button('Continue',()=>{if(completed){view.viewedMs=ms(time()-pageStart);after()}},'fi-primary');
     next.hidden=true;next.disabled=true;
     ctrl.append(playbackButton,next);
     const pageStart=time();
@@ -190,28 +202,28 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       if(mode==='web_audio'&&webCtx)return Math.min(lesson.duration,Math.max(0,webCtx.currentTime-webClock));
       return Math.min(lesson.duration,Math.max(0,(time()-clock0)/1000));
     }
-    function render(t,done=false,repeat=false){
+    function render(t,done=false){
       let active=lesson.cues.findIndex(c=>t>=c.start&&t<c.end);if(active<0)active=t>=lesson.duration?lesson.cues.length-1:0;
-      lines.forEach((p,i)=>{p.classList.toggle('fi-hidden',!done&&(t<lesson.cues[i].speechStart));p.classList.toggle('fi-current',(!done||repeat)&&i===active&&t>=lesson.cues[i].speechStart)});
+      lines.forEach((p,i)=>{p.classList.toggle('fi-hidden',!done&&(t<lesson.cues[i].speechStart));p.classList.toggle('fi-current',!done&&i===active&&t>=lesson.cues[i].speechStart)});
       const c=lesson.cues[active],dur=c.end-c.start;
       if(art){
         const visible=done||t>=lesson.cues[0].speechStart;
         const caption=visible?VISUAL_CAPTIONS[key][active]:TITLES[key];
         if(heading.textContent!==caption)heading.textContent=caption;
       }
-      const u=Math.max(0,Math.min(1,(t-c.start)/dur));
+      const elapsed=Math.max(0,Math.min(dur,t-c.start));
       if(art){
         let l={},r={},task={};
         if(key==='constraints'){
           const hand=active===0?'Left':'Right',a=PHYSICAL[hand];
-          // Move the actual palm from center along both sides of its axis.
-          // The arrow stays separate and fixed, and no duplicate palm is drawn.
-          const axisOffset=done&&!repeat?0:SPAN*.62*Math.sin(2*Math.PI*u);
+          // Two separate outward examples (up then down / left then right).
+          // Each freezes at the endpoint, then resets for the next example.
+          const axisOffset=axisReachOffset(elapsed,dur,SPAN*.62);
           const activeOptions={axis:a,axisOffset};
           drawHand(art.l,'Left',hand==='Left'?activeOptions:{active:false});
           drawHand(art.r,'Right',hand==='Right'?activeOptions:{active:false});
         } else if(key==='axes'){
-          const axisOffset=done&&!repeat?0:SPAN*.63*Math.sin(2*Math.PI*u);
+          const axisOffset=axisReachOffset(elapsed,dur,SPAN*.63);
           l={active:active!==2,axis:active===1?'vertical':null,axisOffset:active===1?axisOffset:0};
           r={active:active!==1,axis:active===2?'horizontal':null,axisOffset:active===2?axisOffset:0};
           // Highlight the corresponding cursor axis, but do not demonstrate
@@ -220,7 +232,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
           drawHand(art.l,'Left',l);drawHand(art.r,'Right',r);drawTask(art.task,task);
         } else {
           const movement=MOVEMENT_LIST[active],[hand,d]=movement.split(':'),target=RULES[movement];
-          const p=done&&!repeat?0:Math.sin(Math.PI*u)**2;
+          const p=outwardProgress(elapsed,dur);
           const opt={direction:d,offset:SPAN*.72*p};
           drawHand(art.l,'Left',hand==='Left'?opt:{active:false});
           drawHand(art.r,'Right',hand==='Right'?opt:{active:false});
@@ -228,13 +240,12 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
         }
       }
     }
-    function recordLoop(){if(loopStart!==null){const elapsed=time()-loopStart;view.silentLoopMs+=ms(elapsed);view.silentLoops+=Math.floor(elapsed/(lesson.duration*1000));loopStart=null}}
     function haltWeb(){
       if(webSource){const source=webSource;webSource=null;source.onended=null;try{source.stop()}catch{}try{source.disconnect()}catch{}}
     }
     function complete(){
       if(!running||closed)return;
-      running=false;switching=false;startLock=false;cancelAnimationFrame(raf);player.pause();haltWeb();
+      running=false;switching=false;startLock=false;cancelAnimationFrame(raf);raf=0;player.pause();haltWeb();
       completed=true;played=true;completeLesson(view,lesson.duration,mode);
       if(run){run.completed=true;run.endedAt=new Date().toISOString();run.playedMs=ms(lesson.duration*1000)}
       render(lesson.duration,true);next.disabled=false;next.hidden=false;
@@ -242,13 +253,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       // offer one replay button for synchronized narration and animation.
       playbackButton.hidden=key==='intro';playbackButton.disabled=key==='intro';
       playbackButton.textContent='Replay';playbackButton.classList.toggle('fi-primary',false);
-      // Keep visual explanations moving after the first narrated cycle without
-      // ever looping the voice. The introductory text stays on screen.
-      if(art){
-        loopStart=time();
-        const silentLoop=()=>{if(closed||!completed||running)return;render(((time()-loopStart)/1000)%lesson.duration,true,true);raf=requestAnimationFrame(silentLoop)};
-        raf=requestAnimationFrame(silentLoop);
-      }
+      // Stay on the final endpoint. Only a deliberate Replay restarts the lesson.
     }
     function tick(){
       if(closed||!running||switching)return;
@@ -311,7 +316,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     }
     function begin(automatic=false){
       if(startLock||closed||running)return;
-      startLock=true;recordLoop();const gen=++generation;cancelAnimationFrame(raf);haltWeb();player.pause();try{player.currentTime=0}catch{}
+      startLock=true;const gen=++generation;cancelAnimationFrame(raf);haltWeb();player.pause();try{player.currentTime=0}catch{}
       completed=false;next.disabled=true;next.hidden=true;played=true;running=true;switching=false;mode='audio';clock0=time();lastT=0;lastProgress=time();
       run={startedAt:new Date().toISOString(),audioMode:mode,automatic,muted:false,completed:false};view.playbacks.push(run);
       // Start automatically if allowed. Otherwise one Continue click unlocks sound.
@@ -329,7 +334,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     const err=()=>{if(running&&mode==='audio')fallback('media_error_'+(player.error?.code??'unknown'),getT(),generation)};
     player.addEventListener('error',err);
     const ended=()=>{if(mode==='audio')complete()};player.addEventListener('ended',ended);
-    cleanupAudio=()=>{generation++;recordLoop();haltWeb();player.removeEventListener('error',err);player.removeEventListener('ended',ended);if(webCtx){try{webCtx.close().catch(()=>{})}catch{}webCtx=null}};
+    cleanupAudio=()=>{generation++;haltWeb();player.removeEventListener('error',err);player.removeEventListener('ended',ended);if(webCtx){try{webCtx.close().catch(()=>{})}catch{}webCtx=null}};
     render(0);
     begin(true);
   }
@@ -407,7 +412,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       b.style.left=(100*(CENTER+DIR[target].x*SPAN)/SIZE)+'%';b.style.top=(100*(CENTER+DIR[target].y*SPAN)/SIZE)+'%';
       b.setAttribute('aria-label','Cursor '+target+' target');setPressed(b,false);all.push({b,key:target});task.map.append(b)
     }
-    const animate=()=>{const u=((time()-t0)%2400)/2400,p=Math.sin(Math.PI*u)**2;
+    const animate=()=>{const elapsed=((time()-t0)%2400)/1000,p=outwardProgress(elapsed,2.4);
       drawHand(l.c,'Left',moving==='Left'?{direction:d,offset:SPAN*.72*p}:{active:false});
       drawHand(r.c,'Right',moving==='Right'?{direction:d,offset:SPAN*.72*p}:{active:false});raf=requestAnimationFrame(animate)};
     animate();

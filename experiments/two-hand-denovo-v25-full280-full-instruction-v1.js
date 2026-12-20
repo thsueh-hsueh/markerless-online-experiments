@@ -7,7 +7,7 @@
  * separate no-camera, no-Firebase view of the instruction/quiz UI.
  */
 import base from './two-hand-denovo-v25-full280-axis-practice-v2.js?v=d688ffef';
-import {mountInstruction} from '../assets/v25-full-instruction/instruction.js?v=6';
+import {mountInstruction} from '../assets/v25-full-instruction/instruction.js?v=7';
 
 const ID='two-hand-denovo-v25-full280-full-instruction-v1';
 const KIND='v25_fi_instruction';
