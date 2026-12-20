@@ -18,6 +18,12 @@ const PHYSICAL={Left:'vertical',Right:'horizontal'};
 const AXIS_RULES={horizontal:'Left:vertical',vertical:'Right:horizontal'};
 const MOVEMENT_LIST=['Left:up','Left:down','Right:right','Right:left'];
 const TITLES={intro:'Learn the new controls',constraints:'Learn how to move your hands',axes:'Learn how each hand controls the cursor',directions:'Learn the movement rules'};
+// Concise on-screen rules; the original full narration and cue timing stay unchanged.
+const VISUAL_CAPTIONS={
+  constraints:['Left hand: up/down only','Right hand: left/right only'],
+  axes:['Each hand controls a different cursor axis','Left hand up/down → cursor left/right','Right hand left/right → cursor up/down'],
+  directions:['Left hand up → cursor right','Left hand down → cursor left','Right hand right → cursor up','Right hand left → cursor down']
+};
 const SIZE=300, CENTER=150, SPAN=96;
 // Render vector-style diagrams at a high backing resolution, not as scaled screenshots.
 const RESOLUTION=Math.min(4,Math.max(3,globalThis.devicePixelRatio||1));
@@ -41,7 +47,7 @@ export function makeFinalQuestions(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=4',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=5',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
@@ -55,7 +61,7 @@ function arrow(ctx,x1,y1,x2,y2,color=GOLD,heads=1){
   function head(x,y,a){ctx.beginPath();ctx.moveTo(x-hs*Math.cos(a-.5),y-hs*Math.sin(a-.5));ctx.lineTo(x,y);ctx.lineTo(x-hs*Math.cos(a+.5),y-hs*Math.sin(a+.5));ctx.stroke()}
   if(heads>=1)head(x2,y2,angle); if(heads===2)head(x1,y1,angle+Math.PI);ctx.restore();
 }
-function drawHand(c,hand,{axis=null,direction=null,offset=0,axisOffset=0,active=true,showHome=true,size=96}={}){
+function drawHand(c,hand,{axis=null,direction=null,offset=0,axisOffset=0,active=true,showHome=true,size=122}={}){
   const ctx=ctxFor(c), opacity=active?1:.34;
   const movement=direction?DIR[direction]:axis?AX[axis]:{x:0,y:0};
   const distance=direction?offset:axisOffset,dx=movement.x*distance,dy=movement.y*distance;
@@ -64,23 +70,26 @@ function drawHand(c,hand,{axis=null,direction=null,offset=0,axisOffset=0,active=
   if(axis){
     const v=AX[axis];
     // Deliberately spatially separated from the palm and well inside canvas margins.
-    const x=CENTER+(axis==='vertical'?66:0),y=CENTER+(axis==='horizontal'?66:0);
+    const x=CENTER+(axis==='vertical'?78:0),y=CENTER+(axis==='horizontal'?78:0);
     arrow(ctx,x-v.x*SPAN,y-v.y*SPAN,x+v.x*SPAN,y+v.y*SPAN,GOLD,2);
   }
   if(direction){
-    const v=DIR[direction],x=CENTER+(v.y!==0?66:0),y=CENTER+(v.x!==0?66:0);
+    const v=DIR[direction],x=CENTER+(v.y!==0?78:0),y=CENTER+(v.x!==0?78:0);
     arrow(ctx,x,y,x+v.x*SPAN,y+v.y*SPAN,GOLD,1);
   }
   drawOpenSourcePalm(ctx,CENTER+dx,CENTER+dy,size,hand,opacity);
   ctx.globalAlpha=1;
 }
-function drawTask(c,{axis=null,target=null,offset=0,forward=false}={}){
+function drawTask(c,{axis=null,target=null,offset=0,forward=false,emphasis=false}={}){
   const ctx=ctxFor(c);
   const targets=forward?DIRECTIONS:target?[target]:[];
   for(const d of targets){const v=DIR[d];drawGem(ctx,CENTER+v.x*SPAN,CENTER+v.y*SPAN,18,4,0)}
   if(axis){const v=AX[axis];arrow(ctx,CENTER-v.x*SPAN,CENTER-v.y*SPAN,CENTER+v.x*SPAN,CENTER+v.y*SPAN,GOLD,2)}
   const d=target?DIR[target]:{x:0,y:0};
-  drawTreasureCompassCursor(ctx,CENTER+d.x*offset,CENTER+d.y*offset);
+  const x=CENTER+d.x*offset,y=CENTER+d.y*offset;
+  if(emphasis){
+    ctx.save();ctx.translate(x,y);ctx.scale(1.45,1.45);drawTreasureCompassCursor(ctx,0,0);ctx.restore();
+  }else drawTreasureCompassCursor(ctx,x,y);
 }
 function panelTitle(card,label){card.append(el('div','fi-card-title',label))}
 function handCard(hand,cls='fi-hand-demo'){
@@ -139,7 +148,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(cleanupAudio)cleanupAudio();cleanupAudio=null; if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio.remove();audio=null}};
   const dispose=()=>{if(closed)return;closed=true;stop();overlay.remove()};
   const finish=()=>{if(closed)return;data.completed=true;data.passed=true;data.elapsedMs=ms(time()-started);dispose();onFinish(data)};
-  function reset(){stop();panel.replaceChildren()}
+  function reset(){stop();panel.replaceChildren();panel.classList.toggle('fi-visual-lesson',false)}
   function title(s){panel.append(el('h1','',s))}
   function primary(label,handler,disabled=false){const row=el('div','fi-controls');const b=button(label,handler,'fi-primary');b.disabled=disabled;row.append(b);panel.append(row);return b}
   function completeLesson(view,elapsed,mode){view.completed=true;view.playedMs=ms(elapsed*1000);view.audioMode=mode}
@@ -150,6 +159,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     // Keep each explanation to a single visual focus: the spoken sentence
     // occupies the same position as the title instead of accumulating below.
     const heading=el('h1',key==='intro'?'':'fi-lesson-heading',TITLES[key]);panel.append(heading);
+    if(key!=='intro')panel.classList.toggle('fi-visual-lesson',true);
     const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],completed:false,silentLoopMs:0,silentLoops:0};
     data.lessonViews.push(view);
     let art=null;
@@ -185,7 +195,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       const c=lesson.cues[active],dur=c.end-c.start;
       if(art){
         const visible=done||t>=lesson.cues[0].speechStart;
-        const caption=visible?c.text:TITLES[key];
+        const caption=visible?VISUAL_CAPTIONS[key][active]:TITLES[key];
         if(heading.textContent!==caption)heading.textContent=caption;
       }
       const u=Math.max(0,Math.min(1,(t-c.start)/dur));
@@ -205,7 +215,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
           r={active:active!==1,axis:active===2?'horizontal':null,axisOffset:active===2?axisOffset:0};
           // Highlight the corresponding cursor axis, but do not demonstrate
           // the movement sign before the separate direction-mapping lesson.
-          task={axis:active===1?'horizontal':active===2?'vertical':null};
+          task={axis:active===1?'horizontal':active===2?'vertical':null,emphasis:true};
           drawHand(art.l,'Left',l);drawHand(art.r,'Right',r);drawTask(art.task,task);
         } else {
           const movement=MOVEMENT_LIST[active],[hand,d]=movement.split(':'),target=RULES[movement];
@@ -213,7 +223,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
           const opt={direction:d,offset:SPAN*.72*p};
           drawHand(art.l,'Left',hand==='Left'?opt:{active:false});
           drawHand(art.r,'Right',hand==='Right'?opt:{active:false});
-          drawTask(art.task,{target,offset:SPAN*p});
+          drawTask(art.task,{target,offset:SPAN*p,emphasis:true});
         }
       }
     }
