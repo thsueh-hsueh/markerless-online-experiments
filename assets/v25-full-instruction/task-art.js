@@ -21,7 +21,7 @@ function drawOpenSourcePalm(ctx, cx, cy, size, hand = "Right", alpha = 1) {
     ctx.save();ctx.translate(cx,cy);if(hand==='Right')ctx.scale(-1,1);
     ctx.scale(size/100,size/100);ctx.globalAlpha=alpha;
     ctx.fillStyle='#ecf3ff';ctx.strokeStyle='#acc7ef';ctx.lineWidth=2;
-    ctx.shadowBlur=10;ctx.shadowColor='rgba(135,180,250,.24)';
+    ctx.shadowBlur=0;
     const palm=(x,y,w,h,r)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);
       else ctx.rect(x,y,w,h);ctx.fill();ctx.stroke();};
     palm(-23,-11,46,46,14);
@@ -34,7 +34,7 @@ function drawOpenSourcePalm(ctx, cx, cy, size, hand = "Right", alpha = 1) {
   ctx.translate(cx, cy);
   if (hand === "Right") ctx.scale(-1, 1);
   const previousFilter = ctx.filter;
-  ctx.filter = `${OPENMOJI_PALM_FILTER} drop-shadow(0 0 8px rgba(126,174,255,.20))`;
+  ctx.filter = OPENMOJI_PALM_FILTER;
   ctx.drawImage(img, -size/2, -size/2, size, size);
   ctx.filter = previousFilter;
   ctx.restore();

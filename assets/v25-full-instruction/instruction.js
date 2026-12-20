@@ -2,7 +2,7 @@
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
 import narration from './narration.js';
-import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js';
+import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=4';
 
 const ASSET = new URL('./',import.meta.url);
 const GOLD='#f4d38a', MUTED='#7287a4';
@@ -19,6 +19,8 @@ const AXIS_RULES={horizontal:'Left:vertical',vertical:'Right:horizontal'};
 const MOVEMENT_LIST=['Left:up','Left:down','Right:right','Right:left'];
 const TITLES={intro:'Learn the new controls',constraints:'Learn how to move your hands',axes:'Learn how each hand controls the cursor',directions:'Learn the movement rules'};
 const SIZE=300, CENTER=150, SPAN=96;
+// Render vector-style diagrams at a high backing resolution, not as scaled screenshots.
+const RESOLUTION=Math.min(4,Math.max(3,globalThis.devicePixelRatio||1));
 const time=()=>performance.now();
 const ms=v=>Math.round(v);
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls) node.className=cls;if(text!==undefined)node.textContent=text;return node};
@@ -39,23 +41,24 @@ export function makeFinalQuestions(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=3',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=4',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
-  const c=el('canvas',cls);c.width=SIZE*2;c.height=SIZE*2;c.setAttribute('aria-hidden','true');return c;
+  const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
 }
-function ctxFor(c){const ctx=c.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,SIZE,SIZE);return ctx}
+function ctxFor(c){const ctx=c.getContext('2d');ctx.setTransform(c.width/SIZE,0,0,c.height/SIZE,0,0);ctx.clearRect(0,0,SIZE,SIZE);return ctx}
 function dot(ctx,x,y,r=7){ctx.save();ctx.strokeStyle='#7187a4';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.restore()}
 function arrow(ctx,x1,y1,x2,y2,color=GOLD,heads=1){
   const angle=Math.atan2(y2-y1,x2-x1),hs=13;
-  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=3.5;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=4.2;ctx.lineCap='round';ctx.lineJoin='round';
   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
   function head(x,y,a){ctx.beginPath();ctx.moveTo(x-hs*Math.cos(a-.5),y-hs*Math.sin(a-.5));ctx.lineTo(x,y);ctx.lineTo(x-hs*Math.cos(a+.5),y-hs*Math.sin(a+.5));ctx.stroke()}
   if(heads>=1)head(x2,y2,angle); if(heads===2)head(x1,y1,angle+Math.PI);ctx.restore();
 }
-function drawHand(c,hand,{axis=null,direction=null,offset=0,active=true,showHome=true,size=82}={}){
+function drawHand(c,hand,{axis=null,direction=null,offset=0,axisOffset=0,active=true,showHome=true,size=96}={}){
   const ctx=ctxFor(c), opacity=active?1:.34;
-  const dx=direction?DIR[direction].x*offset:0,dy=direction?DIR[direction].y*offset:0;
+  const movement=direction?DIR[direction]:axis?AX[axis]:{x:0,y:0};
+  const distance=direction?offset:axisOffset,dx=movement.x*distance,dy=movement.y*distance;
   ctx.globalAlpha=opacity;
   if(showHome){ctx.save();ctx.setLineDash([5,5]);dot(ctx,CENTER,CENTER,25);ctx.restore()}
   if(axis){
@@ -85,17 +88,24 @@ function handCard(hand,cls='fi-hand-demo'){
   const c=cnv(cls);box.append(c);return {box,c}
 }
 function taskCard(){
-  const box=el('div','fi-card fi-task');panelTitle(box,'TASK SCREEN');
+  const box=el('div','fi-card fi-task');
   const map=el('div','fi-task-map');const c=cnv();map.append(c);box.append(map);return{box,c,map}
 }
-function scene(handsOnly=false){
-  const grid=el('div','fi-scene'+(handsOnly?' fi-hands-only':''));
+function scene(handsOnly=false,stacked=false){
+  const grid=el('div','fi-scene'+(handsOnly?' fi-hands-only':'')+(stacked?' fi-stacked':''));
   return grid;
 }
-function simpleHandScene(showTask){
-  const grid=scene(!showTask);const l=handCard('Left'),r=handCard('Right');
-  grid.append(l.box,r.box);let task=null;if(showTask){task=taskCard();grid.append(task.box)}
+function simpleHandScene(showTask,stacked=false){
+  const grid=scene(!showTask,stacked);grid.className+=' fi-demo-scene';const l=handCard('Left'),r=handCard('Right');
+  let task=null;if(showTask)task=taskCard();
+  // The DOM order matches the reading order of the axis-mapping display.
+  if(stacked&&task)grid.append(task.box);grid.append(l.box,r.box);if(!stacked&&task)grid.append(task.box);
   return {grid,l:l.c,r:r.c,task:task?.c};
+}
+function axisButton(axis,handler){
+  const b=button('',handler,'fi-axis-button');
+  const icon=el('span','fi-axis-icon '+(axis==='vertical'?'fi-axis-vertical':'fi-axis-horizontal'));
+  icon.setAttribute('aria-hidden','true');b.append(icon);return b;
 }
 function centerHand(hand){
   const c=cnv('fi-center-hand'); drawHand(c,hand,{size:230,showHome:false});return c;
@@ -136,13 +146,17 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   // Narration plays once; the visual demonstration then loops silently.
   function lesson(key,after,review=false){
     reset();
-    const lesson=narration[key];title(TITLES[key]);
+    const lesson=narration[key];
+    // Keep each explanation to a single visual focus: the spoken sentence
+    // occupies the same position as the title instead of accumulating below.
+    const heading=el('h1',key==='intro'?'':'fi-lesson-heading',TITLES[key]);panel.append(heading);
     const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],completed:false,silentLoopMs:0,silentLoops:0};
     data.lessonViews.push(view);
     let art=null;
-    if(key!=='intro'){art=simpleHandScene(key!=='constraints');panel.append(art.grid)}
+    if(key!=='intro'){art=simpleHandScene(key!=='constraints',key==='axes');panel.append(art.grid)}
     const captions=el('div','fi-caption-area'+(key==='intro'?' fi-intro-copy':''));
-    const lines=lesson.cues.map(c=>el('p','fi-hidden',c.text));captions.append(...lines);captions.setAttribute('aria-live','off');panel.append(captions);
+    const lines=key==='intro'?lesson.cues.map(c=>el('p','fi-hidden',c.text)):[];
+    if(key==='intro'){captions.append(...lines);captions.setAttribute('aria-live','off');panel.append(captions);}
     const ctrl=el('div','fi-controls fi-playback');panel.append(ctrl);
     let played=false,completed=false,mode='audio',running=false,clock0=0,run=null,generation=0,startLock=false,switching=false;
     let webCtx=null,webSource=null,webReady=null,webClock=0,decoded=null,lastT=0,lastProgress=time(),loopStart=null;
@@ -169,24 +183,28 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       let active=lesson.cues.findIndex(c=>t>=c.start&&t<c.end);if(active<0)active=t>=lesson.duration?lesson.cues.length-1:0;
       lines.forEach((p,i)=>{p.classList.toggle('fi-hidden',!done&&(t<lesson.cues[i].speechStart));p.classList.toggle('fi-current',(!done||repeat)&&i===active&&t>=lesson.cues[i].speechStart)});
       const c=lesson.cues[active],dur=c.end-c.start;
+      if(art){
+        const visible=done||t>=lesson.cues[0].speechStart;
+        const caption=visible?c.text:TITLES[key];
+        if(heading.textContent!==caption)heading.textContent=caption;
+      }
       const u=Math.max(0,Math.min(1,(t-c.start)/dur));
       if(art){
         let l={},r={},task={};
         if(key==='constraints'){
-          const hand=active===0?'Left':'Right',a=PHYSICAL[hand],dir=a==='vertical'?(u<.5?'up':'down'):(u<.5?'left':'right');
-          const local=(u%0.5)*2;const offset=done&&!repeat?0:SPAN*.63*Math.sin(Math.PI*local)**2;
-          // Axial arrow is enough for layer 1. Directional arrow is suppressed.
-          drawHand(art.l,'Left',hand==='Left'?{axis:a,active:true}:{active:false});
-          drawHand(art.r,'Right',hand==='Right'?{axis:a,active:true}:{active:false});
-          // Redraw the highlighted palm's motion only, preserving a separated axis arrow.
-          const cHand=hand==='Left'?art.l:art.r,ctx=ctxFor(cHand),v=AX[a],x=CENTER+(a==='vertical'?66:0),y=CENTER+(a==='horizontal'?66:0);
-          ctx.save();ctx.setLineDash([5,5]);dot(ctx,CENTER,CENTER,25);ctx.restore();
-          arrow(ctx,x-v.x*SPAN,y-v.y*SPAN,x+v.x*SPAN,y+v.y*SPAN,GOLD,2);
-          drawOpenSourcePalm(ctx,CENTER+DIR[dir].x*offset,CENTER+DIR[dir].y*offset,82,hand,1);
-          if(done&&!repeat){drawHand(art.l,'Left',{axis:'vertical'});drawHand(art.r,'Right',{axis:'horizontal'})}
+          const hand=active===0?'Left':'Right',a=PHYSICAL[hand];
+          // Move the actual palm from center along both sides of its axis.
+          // The arrow stays separate and fixed, and no duplicate palm is drawn.
+          const axisOffset=done&&!repeat?0:SPAN*.62*Math.sin(2*Math.PI*u);
+          const activeOptions={axis:a,axisOffset};
+          drawHand(art.l,'Left',hand==='Left'?activeOptions:{active:false});
+          drawHand(art.r,'Right',hand==='Right'?activeOptions:{active:false});
         } else if(key==='axes'){
-          l={active:active!==2,axis:active===1?'vertical':null};
-          r={active:active!==1,axis:active===2?'horizontal':null};
+          const axisOffset=done&&!repeat?0:SPAN*.63*Math.sin(2*Math.PI*u);
+          l={active:active!==2,axis:active===1?'vertical':null,axisOffset:active===1?axisOffset:0};
+          r={active:active!==1,axis:active===2?'horizontal':null,axisOffset:active===2?axisOffset:0};
+          // Highlight the corresponding cursor axis, but do not demonstrate
+          // the movement sign before the separate direction-mapping lesson.
           task={axis:active===1?'horizontal':active===2?'vertical':null};
           drawHand(art.l,'Left',l);drawHand(art.r,'Right',r);drawTask(art.task,task);
         } else {
@@ -308,7 +326,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       const {box,c}=handCard(hand,'fi-axis-hand');palmPreview(c,hand,195);
       const opts=el('div','fi-axis-options');const choiceNodes=[];
       for(const ax of ['vertical','horizontal']){
-        const b=button(AX[ax].s,()=>{selected[hand]=ax;changes[hand].push({value:ax,rtMs:ms(time()-t0)});choiceNodes.forEach(({b,k})=>setPressed(b,k===ax));confirm.disabled=!(selected.Left&&selected.Right)});
+        const b=axisButton(ax,()=>{selected[hand]=ax;changes[hand].push({value:ax,rtMs:ms(time()-t0)});choiceNodes.forEach(({b,k})=>setPressed(b,k===ax));confirm.disabled=!(selected.Left&&selected.Right)});
         b.setAttribute('aria-label',hand+' hand '+ax+' axis');setPressed(b,false);choiceNodes.push({b,k:ax});opts.append(b);buttons.push(b);
       }box.append(opts);g.append(box);
     }panel.append(g);const confirm=primary('Confirm',()=>{
@@ -318,17 +336,18 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   }
   function axisChoice(q,onAnswer,index,total){
     reset();title('Which hand movement controls the highlighted cursor axis?');
-    const g=scene(),t0=time(),changes=[];let selected=null;
+    const g=scene(false,true),t0=time(),changes=[];let selected=null;
+    const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Highlighted cursor '+q.axis+' axis');drawTask(task.c,{axis:q.axis});g.append(task.box);
     const all=[];
     for(const hand of HANDS){
       const {box,c}=handCard(hand,'fi-axis-hand');palmPreview(c,hand,195);
       const opts=el('div','fi-axis-options');
       for(const ax of ['vertical','horizontal']){
-        const key=hand+':'+ax,b=button(AX[ax].s,()=>{selected=key;changes.push({value:key,rtMs:ms(time()-t0)});all.forEach(o=>setPressed(o.b,o.key===key));confirm.disabled=false});
+        const key=hand+':'+ax,b=axisButton(ax,()=>{selected=key;changes.push({value:key,rtMs:ms(time()-t0)});all.forEach(o=>setPressed(o.b,o.key===key));confirm.disabled=false});
         b.setAttribute('aria-label',hand+' hand '+ax+' axis');setPressed(b,false);all.push({b,key});opts.append(b)
       }box.append(opts);g.append(box);
     }
-    const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Highlighted cursor '+q.axis+' axis');drawTask(task.c,{axis:q.axis});g.append(task.box);panel.append(g);
+    panel.append(g);
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function axesCheck(){

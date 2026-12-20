@@ -69,3 +69,64 @@
  #fi-v25-overlay .fi-intro-copy {min-height:200px;gap:12px}
 }
 @media (prefers-reduced-motion:reduce){#fi-v25-overlay button{transition:none}}
+
+/* Single reading focus and crisp, centered movement choices. */
+#fi-v25-overlay .fi-lesson-heading {
+  font:700 clamp(20px,2.5vw,32px)/1.3 system-ui,sans-serif;
+  max-width:980px; width:100%; margin:0 auto;
+  min-height:2.6em; display:grid; place-items:center;
+  text-wrap:balance;
+}
+#fi-v25-overlay .fi-demo-scene {
+  background:rgba(14,30,53,.65); border:1px solid var(--fi-border);
+  border-radius:18px; padding:clamp(8px,1.3vw,14px);
+  column-gap:clamp(8px,1.4vw,18px); row-gap:4px;
+}
+#fi-v25-overlay .fi-demo-scene > .fi-card {
+  background:transparent; border:0; border-radius:0; padding:4px;
+}
+#fi-v25-overlay .fi-task {justify-content:center}
+#fi-v25-overlay .fi-scene.fi-stacked {
+  grid-template-columns:repeat(2,minmax(0,1fr)); max-width:680px;
+  width:100%; align-self:center; align-items:stretch;
+}
+#fi-v25-overlay .fi-stacked .fi-task {
+  grid-column:1/-1; grid-row:1; padding:4px; min-height:0;
+}
+#fi-v25-overlay .fi-stacked .fi-task-map {width:min(100%,230px)}
+#fi-v25-overlay .fi-stacked .fi-hand-demo {max-width:216px}
+#fi-v25-overlay .fi-stacked .fi-axis-hand {max-width:146px}
+#fi-v25-overlay .fi-axis-options {max-width:288px; gap:12px}
+#fi-v25-overlay .fi-axis-options button.fi-axis-button {
+  display:grid; place-items:center; min-height:82px; padding:0;
+  aspect-ratio:1.25; max-width:130px;
+}
+#fi-v25-overlay .fi-axis-icon {
+  display:block; position:relative; width:min(64px,62%); height:4px;
+  background:currentColor; border-radius:4px;
+}
+#fi-v25-overlay .fi-axis-icon::before,
+#fi-v25-overlay .fi-axis-icon::after {
+  content:""; position:absolute; width:15px; height:15px; top:50%;
+  border:solid currentColor; border-width:3.5px 0 0 3.5px;
+  border-radius:1px;
+}
+#fi-v25-overlay .fi-axis-icon::before {left:0;transform:translateY(-50%) rotate(-45deg)}
+#fi-v25-overlay .fi-axis-icon::after {right:0;transform:translateY(-50%) rotate(135deg)}
+#fi-v25-overlay .fi-axis-icon.fi-axis-vertical {transform:rotate(90deg)}
+@media (max-width:700px) {
+  #fi-v25-overlay .fi-lesson-heading {font-size:clamp(19px,4.8vw,25px); min-height:3.9em}
+  #fi-v25-overlay .fi-stacked .fi-task-map {width:min(100%,190px)}
+  #fi-v25-overlay .fi-stacked .fi-hand-demo {max-width:166px}
+  #fi-v25-overlay .fi-stacked .fi-axis-hand {max-width:112px}
+  #fi-v25-overlay .fi-axis-options {gap:7px}
+  #fi-v25-overlay .fi-axis-options button.fi-axis-button {min-height:60px}
+  #fi-v25-overlay .fi-axis-icon {height:3px;width:min(52px,66%)}
+  #fi-v25-overlay .fi-axis-icon::before,#fi-v25-overlay .fi-axis-icon::after {width:11px;height:11px;border-width:3px 0 0 3px}
+}
+@media (max-height:760px) and (min-width:701px) {
+  #fi-v25-overlay .fi-stacked .fi-task-map {width:min(100%,180px)}
+  #fi-v25-overlay .fi-stacked .fi-hand-demo {max-width:174px}
+  #fi-v25-overlay .fi-stacked .fi-axis-hand {max-width:112px}
+  #fi-v25-overlay .fi-axis-options button.fi-axis-button {min-height:66px;max-width:102px}
+}
