@@ -1,7 +1,7 @@
 /* V25 Full Instruction teaching and explicit-knowledge assessment.
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
-import narration from './narration.js?v=8';
+import narration from './narration.js?v=9';
 import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=6';
 
 const ASSET = new URL('./',import.meta.url);
@@ -59,7 +59,7 @@ export function makeFinalQuestions(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=8',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=9',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
