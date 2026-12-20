@@ -7,7 +7,7 @@ export default {
       {
         "text": "Now you will learn a new way to control the cursor with your hands.",
         "start": 0.0,
-        "speechStart": 0.721,
+        "speechStart": 0.0,
         "end": 4.5
       },
       {
