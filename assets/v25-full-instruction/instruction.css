@@ -1,0 +1,78 @@
+/* Matches the V25 navy/gold experiment; CSS is scoped to the new overlay. */
+#fi-v25-overlay {
+  --fi-bg:#071225; --fi-panel:#101e34; --fi-card:#14253e; --fi-border:#435671;
+  --fi-gold:#f4d38a; --fi-text:#f5f7ff; --fi-muted:#bac9df;
+  position:fixed; inset:0; z-index:100200; overflow:auto; display:flex;
+  justify-content:center; align-items:safe center; background:radial-gradient(ellipse at 50% 30%,#1a3050 0,#071225 80%);
+  color:var(--fi-text); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; padding:clamp(12px,3vw,32px);
+  box-sizing:border-box; text-align:center; color-scheme:dark;
+}
+#fi-v25-overlay *, #fi-v25-overlay *::before,#fi-v25-overlay *::after {box-sizing:border-box}
+#fi-v25-overlay .fi-panel {width:min(1120px,100%); max-width:1120px; margin:auto; display:flex; flex-direction:column; gap:clamp(12px,1.8vh,20px); align-items:stretch}
+#fi-v25-overlay h1 {font:800 clamp(23px,3vw,38px)/1.18 system-ui,sans-serif; margin:0; letter-spacing:-.02em; color:var(--fi-text)}
+#fi-v25-overlay .fi-question {font:650 clamp(18px,2.1vw,24px)/1.35 system-ui,sans-serif; margin:0; color:var(--fi-text)}
+#fi-v25-overlay .fi-sub {color:var(--fi-muted); margin:0; font:500 clamp(13px,1.35vw,16px)/1.4 system-ui,sans-serif}
+#fi-v25-overlay .fi-scene {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.13fr); gap:clamp(10px,1.7vw,22px); align-items:stretch}
+#fi-v25-overlay .fi-scene.fi-hands-only {grid-template-columns:repeat(2,minmax(0,1fr)); max-width:790px; width:100%; align-self:center}
+#fi-v25-overlay .fi-card {background:rgba(14,30,53,.8); border:1px solid var(--fi-border); border-radius:18px; padding:clamp(10px,1.3vw,16px); display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; min-width:0}
+#fi-v25-overlay .fi-card-title {font:800 clamp(14px,1.6vw,20px)/1.3 system-ui,sans-serif; letter-spacing:.04em; color:var(--fi-text); white-space:nowrap; margin:0}
+#fi-v25-overlay canvas {display:block; width:100%; height:auto; max-width:310px; aspect-ratio:1; object-fit:contain; border:0; background:none; padding:0; margin:0}
+#fi-v25-overlay .fi-hand-demo {max-width:270px}
+#fi-v25-overlay .fi-task {justify-content:flex-start}
+#fi-v25-overlay .fi-task-map {width:100%; max-width:310px; position:relative; aspect-ratio:1}
+#fi-v25-overlay .fi-task-map canvas {width:100%;height:100%;max-width:none}
+#fi-v25-overlay .fi-controls {display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap}
+#fi-v25-overlay button {font:700 clamp(15px,1.65vw,19px)/1.2 system-ui,sans-serif; border:1px solid var(--fi-border); color:var(--fi-text); background:#223853; border-radius:10px; min-height:42px; cursor:pointer; padding:9px 16px; margin:0; box-shadow:none; transition:background .12s,border-color .12s; text-transform:none}
+#fi-v25-overlay button:enabled:hover {background:#324963;border-color:#9aa9bd}
+#fi-v25-overlay button:focus-visible {outline:3px solid var(--fi-gold);outline-offset:3px}
+#fi-v25-overlay button:disabled {opacity:.5;cursor:not-allowed}
+#fi-v25-overlay button.fi-primary {background:var(--fi-gold);color:#09182a;border:1px solid var(--fi-gold);min-width:min(250px,100%);min-height:48px;font-weight:800}
+#fi-v25-overlay button.fi-primary:enabled:hover {background:#ffe5aa;color:#09182a}
+#fi-v25-overlay .fi-choice-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,252px);aspect-ratio:1;align-items:stretch;margin:4px auto}
+#fi-v25-overlay .fi-choice-grid > button {width:100%;height:100%;min-width:0;min-height:0;padding:0;border-radius:50%;font-size:clamp(30px,4.5vw,52px);font-weight:500;line-height:1}
+#fi-v25-overlay .fi-choice-grid .fi-center-hand {width:100%;height:100%;object-fit:contain;align-self:center;justify-self:center}
+#fi-v25-overlay .fi-axis-options {display:flex; gap:12px; align-items:center;justify-content:center;width:100%;max-width:255px}
+#fi-v25-overlay .fi-axis-options button {flex:1; min-width:0; min-height:76px; font-size:clamp(32px,4.4vw,52px); font-weight:500; padding:6px}
+#fi-v25-overlay .fi-axis-hand {max-width:180px}
+#fi-v25-overlay button[aria-pressed="true"] {background:var(--fi-gold);color:#09182a;border:2px solid #ffe5aa}
+#fi-v25-overlay .fi-target-choice {position:absolute;transform:translate(-50%,-50%);width:20%;height:20%;min-height:0;min-width:0;border:2px solid transparent;background:transparent;padding:0;border-radius:50%}
+#fi-v25-overlay .fi-target-choice:enabled:hover {background:rgba(244,211,138,.13);border-color:#a3b2c4}
+#fi-v25-overlay .fi-target-choice[aria-pressed="true"] {background:rgba(244,211,138,.12);border:3px solid var(--fi-gold);box-shadow:0 0 0 2px #e9c57935}
+#fi-v25-overlay .fi-caption-area {min-height:clamp(80px,13vh,120px); display:flex; flex-direction:column; gap:5px; align-items:center; justify-content:center}
+#fi-v25-overlay .fi-caption-area p {font:550 clamp(16px,1.7vw,21px)/1.35 system-ui,sans-serif;color:var(--fi-muted);margin:0;max-width:1020px}
+#fi-v25-overlay .fi-caption-area p.fi-current {font-weight:700;color:var(--fi-gold)}
+#fi-v25-overlay .fi-caption-area p.fi-hidden {display:none}
+#fi-v25-overlay .fi-intro-copy {min-height:clamp(180px,30vh,280px); justify-content:center; gap:16px}
+#fi-v25-overlay .fi-intro-copy p {font-size:clamp(20px,2.4vw,28px);line-height:1.5}
+#fi-v25-overlay .fi-status {min-height:1.45em; margin:0; font-size:clamp(13px,1.6vw,17px);color:var(--fi-muted);line-height:1.45}
+#fi-v25-overlay .fi-progress {display:flex; align-items:center;gap:11px; width:min(540px,100%); align-self:center; justify-content:center}
+#fi-v25-overlay .fi-progress-track {height:4px; flex:1;border-radius:999px;background:#415169;overflow:hidden}
+#fi-v25-overlay .fi-progress-fill {width:0;height:100%;background:var(--fi-gold);border-radius:999px}
+#fi-v25-overlay .fi-progress-text {font-size:13px;color:var(--fi-muted);white-space:nowrap}
+#fi-v25-overlay .fi-review {width:min(700px,100%);align-self:center;background:var(--fi-panel);border:1px solid var(--fi-border);padding:clamp(20px,4vw,36px);border-radius:18px;display:flex;flex-direction:column;gap:18px}
+#fi-v25-overlay .fi-review p {font-size:clamp(17px,2vw,22px);line-height:1.45;margin:0;color:var(--fi-text)}
+#fi-v25-overlay.fi-preview {top:46px}
+#fi-v25-preview-nav {position:fixed;inset:0 0 auto 0;height:46px; z-index:100300;display:flex;align-items:center;gap:10px;padding:5px 16px; background:#061024;color:#ecf3ff;font:600 13px system-ui,sans-serif;border-bottom:1px solid #45566e}
+#fi-v25-preview-nav select {font:inherit;background:#15253d;color:#fff;border:1px solid #52637d;border-radius:6px;padding:5px;min-width:120px;max-width:45vw}
+#fi-v25-preview-nav .fi-preview-spacer {flex:1}
+@media (max-width:700px) {
+ #fi-v25-overlay .fi-scene:not(.fi-hands-only) {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #fi-v25-overlay .fi-task {grid-column:1/-1}
+ #fi-v25-overlay .fi-task-map {max-width:200px}
+ #fi-v25-overlay .fi-hand-demo {max-width:166px}
+ #fi-v25-overlay .fi-choice-grid {max-width:180px;gap:5px}
+ #fi-v25-overlay .fi-card {padding:9px;gap:7px}
+ #fi-v25-overlay .fi-axis-options button {min-height:56px}
+ #fi-v25-overlay .fi-axis-hand {max-width:118px}
+}
+@media (max-height:760px) and (min-width:701px) {
+ #fi-v25-overlay {padding:14px}
+ #fi-v25-overlay .fi-panel {gap:10px}
+ #fi-v25-overlay .fi-card {padding:10px;gap:7px}
+ #fi-v25-overlay .fi-hand-demo,#fi-v25-overlay .fi-task-map {max-width:244px}
+ #fi-v25-overlay .fi-choice-grid {max-width:218px}
+ #fi-v25-overlay .fi-caption-area {min-height:66px;gap:3px}
+ #fi-v25-overlay .fi-caption-area p {font-size:17px}
+ #fi-v25-overlay .fi-intro-copy {min-height:200px;gap:12px}
+}
+@media (prefers-reduced-motion:reduce){#fi-v25-overlay button{transition:none}}

@@ -1,0 +1,356 @@
+/* V25 Full Instruction teaching and explicit-knowledge assessment.
+ * Pure visual selection: the new controller never performs a tracked reach.
+ * Fixed narration, no repeated audio loop, no item-level deadline. */
+import narration from './narration.js';
+import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js';
+
+const ASSET = new URL('./',import.meta.url);
+const GOLD='#f4d38a', MUTED='#7287a4';
+const DIRECTIONS=['up','down','left','right'];
+const HANDS=['Left','Right'];
+const DIR={up:{x:0,y:-1,s:'↑'},down:{x:0,y:1,s:'↓'},left:{x:-1,y:0,s:'←'},right:{x:1,y:0,s:'→'}};
+const AX={vertical:{x:0,y:1,s:'↕'},horizontal:{x:1,y:0,s:'↔'}};
+const RULES=Object.freeze({
+  'Left:up':'right','Left:down':'left','Right:right':'up','Right:left':'down'
+});
+const INVERSE=Object.fromEntries(Object.entries(RULES).map(([movement,target])=>[target,movement]));
+const PHYSICAL={Left:'vertical',Right:'horizontal'};
+const AXIS_RULES={horizontal:'Left:vertical',vertical:'Right:horizontal'};
+const MOVEMENT_LIST=['Left:up','Left:down','Right:right','Right:left'];
+const TITLES={intro:'Learn the new controls',constraints:'Learn how to move your hands',axes:'Learn how each hand controls the cursor',directions:'Learn the movement rules'};
+const SIZE=300, CENTER=150, SPAN=96;
+const time=()=>performance.now();
+const ms=v=>Math.round(v);
+const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls) node.className=cls;if(text!==undefined)node.textContent=text;return node};
+const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
+const button=(text,fn,cls='')=>{const b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);return b};
+const setPressed=(b,on)=>b.setAttribute('aria-pressed',String(on));
+const axisOf=d=>['up','down'].includes(d)?'vertical':'horizontal';
+const vec=(d,m=1)=>({x:DIR[d].x*m,y:DIR[d].y*m});
+const correctAxis=hand=>PHYSICAL[hand];
+
+export const STAGES=Object.freeze(['intro','constraints','constraints-check','axes','axes-check','directions','final-check','ready']);
+export {RULES,AXIS_RULES,PHYSICAL,INVERSE};
+export function makeFinalQuestions(){
+  const first=shuffle(DIRECTIONS),second=shuffle(DIRECTIONS);
+  if(second[0]===first.at(-1)) second.push(second.shift());
+  return [...first,...second].map(target=>({type:'inverse',target,correct:INVERSE[target]}))
+    .concat(shuffle(MOVEMENT_LIST).map(movement=>({type:'forward',movement,correct:RULES[movement]})));
+}
+function ensureStyle(){
+  if(document.querySelector('link[data-fi-v25-style]'))return;
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+}
+function cnv(cls=''){
+  const c=el('canvas',cls);c.width=SIZE*2;c.height=SIZE*2;c.setAttribute('aria-hidden','true');return c;
+}
+function ctxFor(c){const ctx=c.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,SIZE,SIZE);return ctx}
+function dot(ctx,x,y,r=7){ctx.save();ctx.strokeStyle='#7187a4';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.restore()}
+function arrow(ctx,x1,y1,x2,y2,color=GOLD,heads=1){
+  const angle=Math.atan2(y2-y1,x2-x1),hs=13;
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=3.5;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  function head(x,y,a){ctx.beginPath();ctx.moveTo(x-hs*Math.cos(a-.5),y-hs*Math.sin(a-.5));ctx.lineTo(x,y);ctx.lineTo(x-hs*Math.cos(a+.5),y-hs*Math.sin(a+.5));ctx.stroke()}
+  if(heads>=1)head(x2,y2,angle); if(heads===2)head(x1,y1,angle+Math.PI);ctx.restore();
+}
+function drawHand(c,hand,{axis=null,direction=null,offset=0,active=true,showHome=true,size=82}={}){
+  const ctx=ctxFor(c), opacity=active?1:.34;
+  const dx=direction?DIR[direction].x*offset:0,dy=direction?DIR[direction].y*offset:0;
+  ctx.globalAlpha=opacity;
+  if(showHome){ctx.save();ctx.setLineDash([5,5]);dot(ctx,CENTER,CENTER,25);ctx.restore()}
+  if(axis){
+    const v=AX[axis];
+    // Deliberately spatially separated from the palm and well inside canvas margins.
+    const x=CENTER+(axis==='vertical'?66:0),y=CENTER+(axis==='horizontal'?66:0);
+    arrow(ctx,x-v.x*SPAN,y-v.y*SPAN,x+v.x*SPAN,y+v.y*SPAN,GOLD,2);
+  }
+  if(direction){
+    const v=DIR[direction],x=CENTER+(v.y!==0?66:0),y=CENTER+(v.x!==0?66:0);
+    arrow(ctx,x,y,x+v.x*SPAN,y+v.y*SPAN,GOLD,1);
+  }
+  drawOpenSourcePalm(ctx,CENTER+dx,CENTER+dy,size,hand,opacity);
+  ctx.globalAlpha=1;
+}
+function drawTask(c,{axis=null,target=null,offset=0,forward=false}={}){
+  const ctx=ctxFor(c);
+  const targets=forward?DIRECTIONS:target?[target]:[];
+  for(const d of targets){const v=DIR[d];drawGem(ctx,CENTER+v.x*SPAN,CENTER+v.y*SPAN,18,4,0)}
+  if(axis){const v=AX[axis];arrow(ctx,CENTER-v.x*SPAN,CENTER-v.y*SPAN,CENTER+v.x*SPAN,CENTER+v.y*SPAN,GOLD,2)}
+  const d=target?DIR[target]:{x:0,y:0};
+  drawTreasureCompassCursor(ctx,CENTER+d.x*offset,CENTER+d.y*offset);
+}
+function panelTitle(card,label){card.append(el('div','fi-card-title',label))}
+function handCard(hand,cls='fi-hand-demo'){
+  const box=el('div','fi-card');panelTitle(box,hand.toUpperCase()+' HAND');
+  const c=cnv(cls);box.append(c);return {box,c}
+}
+function taskCard(){
+  const box=el('div','fi-card fi-task');panelTitle(box,'TASK SCREEN');
+  const map=el('div','fi-task-map');const c=cnv();map.append(c);box.append(map);return{box,c,map}
+}
+function scene(handsOnly=false){
+  const grid=el('div','fi-scene'+(handsOnly?' fi-hands-only':''));
+  return grid;
+}
+function simpleHandScene(showTask){
+  const grid=scene(!showTask);const l=handCard('Left'),r=handCard('Right');
+  grid.append(l.box,r.box);let task=null;if(showTask){task=taskCard();grid.append(task.box)}
+  return {grid,l:l.c,r:r.c,task:task?.c};
+}
+function centerHand(hand){
+  const c=cnv('fi-center-hand'); drawHand(c,hand,{size:230,showHome:false});return c;
+}
+function palmPreview(c,hand,size=160){drawHand(c,hand,{size,showHome:false})}
+function progress(label){
+  const p=el('div','fi-progress'),track=el('div','fi-progress-track'),fill=el('div','fi-progress-fill'),txt=el('span','fi-progress-text',label);
+  track.append(fill);p.append(track,txt);return {p,fill,txt};
+}
+function movementError(q,response){
+  if(q.type==='inverse'){
+    const [h,d]=String(response).split(':'),[ch,cd]=q.correct.split(':');
+    if(h!==ch)return 'wrong_hand';if(axisOf(d)!==axisOf(cd))return 'wrong_axis';if(d!==cd)return 'wrong_direction';
+  }
+  if(q.type==='axis'){
+    const [h,a]=String(response).split(':'),[ch,ca]=q.correct.split(':');
+    if(h!==ch)return 'wrong_hand';if(a!==ca)return 'wrong_axis';
+  }
+  return response===q.correct?'correct':'incorrect';
+}
+function questionRecord(q,response,t0,changes=[]){
+  return {type:q.type,target:q.target??null,movement:q.movement??null,axis:q.axis??null,hand:q.hand??null,
+    response,correctResponse:q.correct,correct:response===q.correct,errorType:movementError(q,response),
+    responseTimeMs:ms(time()-t0),selectionHistory:changes.map(x=>({...x}))};
+}
+/* DOM controller, used identically in the real trial and the isolated preview. */
+export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
+  ensureStyle();
+  const existing=document.getElementById('fi-v25-overlay');existing?.remove();
+  const overlay=el('div',preview?'fi-preview':'');overlay.id='fi-v25-overlay';overlay.setAttribute('role','main');
+  const panel=el('section','fi-panel');overlay.append(panel);document.body.append(overlay);
+  const data={stage,startedAt:new Date().toISOString(),lessonViews:[],quizRounds:[],answerLog:[],passed:false,completed:false};
+  const started=time();
+  let raf=0, audio=null, closed=false, cleanupAudio=null,onHide=()=>{};
+  const onVisibility=()=>{if(document.hidden)onHide()};
+  document.addEventListener('visibilitychange',onVisibility);
+  const stop=()=>{onHide=()=>{};cancelAnimationFrame(raf);raf=0;if(cleanupAudio)cleanupAudio();cleanupAudio=null; if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null}};
+  const dispose=()=>{if(closed)return;closed=true;stop();document.removeEventListener('visibilitychange',onVisibility);overlay.remove()};
+  const finish=()=>{if(closed)return;data.completed=true;data.passed=true;data.elapsedMs=ms(time()-started);dispose();onFinish(data)};
+  function reset(){stop();panel.replaceChildren()}
+  function title(s){panel.append(el('h1','',s))}
+  function status(text=''){const n=el('p','fi-status',text);n.setAttribute('aria-live','polite');panel.append(n);return n}
+  function primary(label,handler,disabled=false){const row=el('div','fi-controls');const b=button(label,handler,'fi-primary');b.disabled=disabled;row.append(b);panel.append(row);return b}
+  function completeLesson(view,elapsed,mode){view.completed=true;view.playedMs=ms(elapsed*1000);view.audioMode=mode}
+  // A fixed soundtrack is the animation clock; no synthesized live voice and no auto-loop.
+  function lesson(key,after,review=false){
+    reset();
+    const lesson=narration[key];title(TITLES[key]);
+    const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],completed:false};
+    data.lessonViews.push(view);
+    let art=null;
+    if(key!=='intro'){art=simpleHandScene(key!=='constraints');panel.append(art.grid)}
+    const captions=el('div','fi-caption-area'+(key==='intro'?' fi-intro-copy':''));
+    const lines=lesson.cues.map(c=>el('p','fi-hidden',c.text));captions.append(...lines);captions.setAttribute('aria-live','off');panel.append(captions);
+    const pr=progress('0%');panel.append(pr.p);
+    const ctrl=el('div','fi-controls');panel.append(ctrl);
+    let played=false,completed=false,mode='audio',running=false,pausedAt=0,clock0=0,run=null,lastCue=-1,generation=0,startLock=false;
+    let audioOk=true;
+    audio=new Audio(new URL(lesson.file,ASSET).href);audio.preload='auto';audio.volume=.85;
+    const msg=status('');
+    const playbackButton=button('Play explanation',()=>begin(false));
+    const pauseBtn=button('Pause',()=>togglePause());pauseBtn.disabled=true;
+    const muteBtn=button('Mute',()=>{if(!audio)return;audio.muted=!audio.muted;muteBtn.textContent=audio.muted?'Unmute':'Mute';if(run)run.muteChanges=(run.muteChanges||[]).concat({atMs:ms(time()-started),muted:audio.muted})});
+    ctrl.append(playbackButton,pauseBtn,muteBtn);
+    const next=primary('Continue',()=>{if(completed){view.viewedMs=ms(time()-pageStart);after()}},true);
+    const pageStart=time();
+    const player=audio;
+    function getT(){return mode==='audio'?Math.min(lesson.duration,player.currentTime):Math.min(lesson.duration,running?(time()-clock0)/1000:pausedAt)}
+    function render(t,done=false){
+      let active=lesson.cues.findIndex(c=>t>=c.start&&t<c.end);if(active<0)active=t>=lesson.duration?lesson.cues.length-1:0;
+      if(active!==lastCue||done){
+        lastCue=active;
+      }
+      lines.forEach((p,i)=>{p.classList.toggle('fi-hidden',!done&&(t<lesson.cues[i].speechStart));p.classList.toggle('fi-current',!done&&i===active&&t>=lesson.cues[i].speechStart)});
+      const c=lesson.cues[active],dur=c.end-c.start;
+      const u=Math.max(0,Math.min(1,(t-c.start)/dur));
+      if(art){
+        let l={},r={},task={};
+        if(key==='constraints'){
+          const hand=active===0?'Left':'Right',a=PHYSICAL[hand],dir=a==='vertical'?(u<.5?'up':'down'):(u<.5?'left':'right');
+          const local=(u%0.5)*2;const offset=done?0:SPAN*.63*Math.sin(Math.PI*local)**2;
+          const opts={axis:a,direction:dir,offset,active:true};
+          // Axial arrow is enough for layer 1. Directional arrow is suppressed.
+          drawHand(art.l,'Left',hand==='Left'?{axis:a,active:true}:{active:false});
+          drawHand(art.r,'Right',hand==='Right'?{axis:a,active:true}:{active:false});
+          // Redraw the highlighted palm's motion only, preserving a separated axis arrow.
+          const cHand=hand==='Left'?art.l:art.r,ctx=ctxFor(cHand),v=AX[a],x=CENTER+(a==='vertical'?66:0),y=CENTER+(a==='horizontal'?66:0);
+          ctx.save();ctx.setLineDash([5,5]);dot(ctx,CENTER,CENTER,25);ctx.restore();
+          arrow(ctx,x-v.x*SPAN,y-v.y*SPAN,x+v.x*SPAN,y+v.y*SPAN,GOLD,2);
+          drawOpenSourcePalm(ctx,CENTER+DIR[dir].x*offset,CENTER+DIR[dir].y*offset,82,hand,1);
+          if(done){drawHand(art.l,'Left',{axis:'vertical'});drawHand(art.r,'Right',{axis:'horizontal'})}
+        } else if(key==='axes'){
+          l={active:active!==2,axis:active===1?'vertical':null};
+          r={active:active!==1,axis:active===2?'horizontal':null};
+          task={axis:active===1?'horizontal':active===2?'vertical':null};
+          drawHand(art.l,'Left',l);drawHand(art.r,'Right',r);drawTask(art.task,task);
+        } else {
+          const movement=MOVEMENT_LIST[active],[hand,d]=movement.split(':'),target=RULES[movement];
+          const p=done?0:Math.sin(Math.PI*u)**2;
+          const opt={direction:d,offset:SPAN*.72*p};
+          drawHand(art.l,'Left',hand==='Left'?opt:{active:false});
+          drawHand(art.r,'Right',hand==='Right'?opt:{active:false});
+          drawTask(art.task,{target,offset:SPAN*p});
+        }
+      }
+      pr.fill.style.width=(100*t/lesson.duration)+'%';pr.txt.textContent=Math.min(100,Math.floor(100*t/lesson.duration))+'%';
+    }
+    function complete(){
+      if(!running||closed)return;
+      running=false;startLock=false;cancelAnimationFrame(raf);player.pause();pausedAt=lesson.duration;
+      completed=true;played=true;completeLesson(view,lesson.duration,mode);if(run){run.completed=true;run.endedAt=new Date().toISOString();run.playedMs=ms(lesson.duration*1000)}
+      render(lesson.duration,true);next.disabled=false;playbackButton.disabled=false;playbackButton.textContent='Replay';pauseBtn.disabled=true;pauseBtn.textContent='Pause';
+      msg.textContent=''; 
+    }
+    function tick(){if(closed||!running)return;const t=getT();render(t);if(t>=lesson.duration-.025||(mode==='audio'&&player.ended)){complete();return}raf=requestAnimationFrame(tick)}
+    function fallBack(t=0){
+      if(closed)return;
+      player.pause();mode='captions';audioOk=false;pausedAt=t;clock0=time()-t*1000;
+      if(run)run.audioMode='captions_fallback';
+      msg.textContent='Audio unavailable. Please read the synchronized on-screen text.';
+      if(running){cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
+    }
+    async function begin(silent=false){
+      if(startLock||closed)return;
+      startLock=true;
+      const gen=++generation;cancelAnimationFrame(raf);player.pause();try{player.currentTime=0}catch{}
+      completed=false;next.disabled=true;played=true;running=true;pausedAt=0;lastCue=-1;mode=silent||!audioOk?'captions':'audio';clock0=time();
+      run={startedAt:new Date().toISOString(),audioMode:mode,muted:player.muted,completed:false};view.playbacks.push(run);
+      playbackButton.disabled=true;playbackButton.textContent='Replay';pauseBtn.disabled=false;pauseBtn.textContent='Pause';msg.textContent='';render(0);
+      if(mode==='audio'){try{await player.play()}catch{if(gen===generation&&!closed)fallBack(0)}}
+      if(gen!==generation||closed)return;startLock=false;raf=requestAnimationFrame(tick);
+    }
+    function togglePause(){
+      if(!played||completed||closed||startLock)return;
+      if(running){pausedAt=getT();running=false;cancelAnimationFrame(raf);player.pause();pauseBtn.textContent='Resume';playbackButton.disabled=false;return}
+      running=true;playbackButton.disabled=true;pauseBtn.textContent='Pause';
+      if(mode==='audio'){player.play().catch(()=>fallBack(pausedAt))}else clock0=time()-pausedAt*1000;
+      raf=requestAnimationFrame(tick);
+    }
+    onHide=()=>{if(running&&!startLock)togglePause()};
+    const err=()=>{if(running&&mode==='audio')fallBack(getT())};
+    player.addEventListener('error',err);
+    const ended=()=>{if(mode==='audio')complete()};player.addEventListener('ended',ended);
+    let watchdog=null,lastT=0,lastProgress=time();
+    const checkProgress=()=>{if(closed)return;if(running&&mode==='audio'&&!player.paused){if(player.currentTime>lastT+.01){lastT=player.currentTime;lastProgress=time()}else if(time()-lastProgress>4000)fallBack(player.currentTime)}else{lastT=player.currentTime;lastProgress=time()}watchdog=setTimeout(checkProgress,500)};
+    watchdog=setTimeout(checkProgress,500);
+    cleanupAudio=()=>{generation++;clearTimeout(watchdog);player.removeEventListener('error',err);player.removeEventListener('ended',ended)};
+    render(0);
+  }
+  function review(key,message,retry){
+    reset();title('Review the movement rules');
+    const card=el('div','fi-review');card.append(el('p','',message));
+    const b=button('Review explanation',()=>lesson(key,retry,true),'fi-primary');card.append(b);panel.append(card);
+  }
+  function logAnswer(type,answer){data.answerLog.push({roundType:type,round:data.quizRounds.length+1,...answer});return answer}
+  function passCheck(){reset();title('Correct.');primary('Continue',finish)}
+  function markRound(type,answers){
+    const score=answers.filter(a=>a.correct).length;
+    const round={type,round:data.quizRounds.length+1,answers,score,total:answers.length,passed:score===answers.length,submittedAt:new Date().toISOString()};
+    data.quizRounds.push(round);
+    return round.passed;
+  }
+  function constraintsCheck(){
+    reset();title('Select the correct movement axis for each hand.');
+    const g=scene(true),selected={},changes={Left:[],Right:[]},t0=time(),buttons=[];
+    for(const hand of HANDS){
+      const {box,c}=handCard(hand,'fi-axis-hand');palmPreview(c,hand,195);
+      const opts=el('div','fi-axis-options');const choiceNodes=[];
+      for(const ax of ['vertical','horizontal']){
+        const b=button(AX[ax].s,()=>{selected[hand]=ax;changes[hand].push({value:ax,rtMs:ms(time()-t0)});choiceNodes.forEach(({b,k})=>setPressed(b,k===ax));confirm.disabled=!(selected.Left&&selected.Right)});
+        b.setAttribute('aria-label',hand+' hand '+ax+' axis');setPressed(b,false);choiceNodes.push({b,k:ax});opts.append(b);buttons.push(b);
+      }box.append(opts);g.append(box);
+    }panel.append(g);const confirm=primary('Confirm',()=>{
+      const answers=HANDS.map(hand=>logAnswer('constraints',{...questionRecord({type:'constraint',hand,correct:correctAxis(hand)},selected[hand],t0,changes[hand]),firstSelectionTimeMs:changes[hand][0]?.rtMs??null}));
+      if(markRound('constraints',answers)){passCheck()}else review('constraints','Not quite. Please review how each hand should move and try again.',constraintsCheck);
+    },true);
+  }
+  function axisChoice(q,onAnswer,index,total){
+    reset();title('Which hand movement controls the highlighted cursor axis?');
+    const g=scene(),t0=time(),changes=[];let selected=null;
+    const all=[];
+    for(const hand of HANDS){
+      const {box,c}=handCard(hand,'fi-axis-hand');palmPreview(c,hand,195);
+      const opts=el('div','fi-axis-options');
+      for(const ax of ['vertical','horizontal']){
+        const key=hand+':'+ax,b=button(AX[ax].s,()=>{selected=key;changes.push({value:key,rtMs:ms(time()-t0)});all.forEach(o=>setPressed(o.b,o.key===key));confirm.disabled=false});
+        b.setAttribute('aria-label',hand+' hand '+ax+' axis');setPressed(b,false);all.push({b,key});opts.append(b)
+      }box.append(opts);g.append(box);
+    }
+    const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Highlighted cursor '+q.axis+' axis');drawTask(task.c,{axis:q.axis});g.append(task.box);panel.append(g);
+    panel.append(el('p','fi-sub',`Question ${index+1} of ${total}`));
+    const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
+  }
+  function axesCheck(){
+    const qs=shuffle(['horizontal','vertical']).map(axis=>({type:'axis',axis,correct:AXIS_RULES[axis]})),answers=[];
+    function ask(){const index=answers.length;if(index===qs.length){if(markRound('axes',answers))passCheck();else review('axes','Not quite. Let’s review how each hand controls the cursor.',axesCheck);return}
+      axisChoice(qs[index],a=>{answers.push(logAnswer('axes',a));ask()},index,qs.length);
+    }ask();
+  }
+  function inverseChoice(q,onAnswer,index,total){
+    reset();title('Which hand movement will move the cursor to the gem?');
+    const g=scene(),t0=time(),changes=[];let selected=null;const all=[];
+    for(const hand of HANDS){
+      const box=el('div','fi-card');panelTitle(box,hand.toUpperCase()+' HAND');
+      const grid=el('div','fi-choice-grid');
+      for(const d of [null,'up',null,'left','center','right',null,'down',null]){
+        if(d===null){grid.append(el('span'));continue}
+        if(d==='center'){grid.append(centerHand(hand));continue}
+        const key=hand+':'+d,b=button(DIR[d].s,()=>{selected=key;changes.push({value:key,rtMs:ms(time()-t0)});all.forEach(o=>setPressed(o.b,o.key===key));confirm.disabled=false});
+        b.setAttribute('aria-label',hand+' hand '+d);setPressed(b,false);all.push({b,key});grid.append(b);
+      }box.append(grid);g.append(box)
+    }
+    const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Gem at '+q.target+' target');drawTask(task.c,{target:q.target});g.append(task.box);panel.append(g);
+    panel.append(el('p','fi-sub',`Question ${index+1} of ${total}`));
+    const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
+  }
+  function forwardChoice(q,onAnswer,index,total){
+    reset();title('Where will the cursor move when you make this hand movement?');
+    const [moving,d]=q.movement.split(':'),l=handCard('Left'),r=handCard('Right'),task=taskCard(),g=scene(),changes=[];
+    g.setAttribute('aria-label',moving+' hand moving '+d);task.map.setAttribute('role','group');task.map.setAttribute('aria-label','Select cursor outcome');g.append(l.box,r.box,task.box);panel.append(g);drawTask(task.c,{forward:true});
+    const t0=time();let selected=null;const all=[];
+    for(const target of DIRECTIONS){
+      const b=button('',()=>{selected=target;changes.push({value:target,rtMs:ms(time()-t0)});all.forEach(o=>setPressed(o.b,o.key===target));confirm.disabled=false},'fi-target-choice');
+      b.style.left=(100*(CENTER+DIR[target].x*SPAN)/SIZE)+'%';b.style.top=(100*(CENTER+DIR[target].y*SPAN)/SIZE)+'%';
+      b.setAttribute('aria-label','Cursor '+target+' target');setPressed(b,false);all.push({b,key:target});task.map.append(b)
+    }
+    const animate=()=>{const u=((time()-t0)%2400)/2400,p=Math.sin(Math.PI*u)**2;
+      drawHand(l.c,'Left',moving==='Left'?{direction:d,offset:SPAN*.72*p}:{active:false});
+      drawHand(r.c,'Right',moving==='Right'?{direction:d,offset:SPAN*.72*p}:{active:false});raf=requestAnimationFrame(animate)};
+    animate();panel.append(el('p','fi-sub',`Question ${index+1} of ${total}`));
+    const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
+  }
+  function finalCheck(){
+    reset();title('Check your understanding');
+    const prompt=el('p','fi-question','Take your time and answer each question carefully.');panel.append(prompt);
+    const qs=makeFinalQuestions(),answers=[];
+    primary('Begin',ask);
+    function ask(){const index=answers.length;if(index===qs.length){
+      if(markRound('final',answers)){
+        reset();title('Knowledge check complete');panel.append(el('p','fi-question','You have completed the knowledge check.'));
+        primary('Continue',finish);
+      }else review('directions','Let’s review the movement rules once more before starting the task.',finalCheck);
+      return
+    }
+      const q=qs[index],reply=a=>{answers.push(logAnswer('final',a));ask()};
+      if(q.type==='inverse')inverseChoice(q,reply,index,qs.length);else forwardChoice(q,reply,index,qs.length)
+    }
+  }
+  function ready(){
+    reset();title('Ready to collect the gems?');
+    const task=taskCard();task.box.style.maxWidth='350px';task.box.style.width='100%';task.box.style.alignSelf='center';drawTask(task.c,{target:'up'});panel.append(task.box);
+    panel.append(el('p','fi-question','Use the movement rules you have learned to move the cursor toward each gem.'));
+    panel.append(el('p','fi-sub','Make one outward movement toward each gem.'));
+    primary('Start',finish)
+  }
+  if(narration[stage])lesson(stage,finish);else if(stage==='constraints-check')constraintsCheck();else if(stage==='axes-check')axesCheck();else if(stage==='final-check')finalCheck();else if(stage==='ready')ready();else throw Error('Unknown instruction stage '+stage);
+  return {data,dispose,summary:()=>({...data,elapsedMs:ms(time()-started),endedAt:new Date().toISOString()})};
+}
