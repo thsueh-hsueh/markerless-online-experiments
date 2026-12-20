@@ -1,46 +1,22 @@
 // Original V25 task artwork and fallback palm renderer; copied without modifying the parent experiment.
 
-const OPENMOJI_PALM_URL = "https://cdn.jsdelivr.net/npm/openmoji@17.0.0/color/svg/1F590.svg";
-const OPENMOJI_PALM_FILTER = "hue-rotate(172deg) saturate(0.58) brightness(1.22)";
-let treasurePalmImage = null;
-function preloadTreasurePalmImage() {
-  if (typeof Image === "undefined") return null;
-  if (treasurePalmImage) return treasurePalmImage;
-  treasurePalmImage = new Image();
-  treasurePalmImage.crossOrigin = "anonymous";
-  treasurePalmImage.decoding = "async";
-  treasurePalmImage.src = OPENMOJI_PALM_URL;
-  return treasurePalmImage;
-}
-
+// OpenMoji 17.0.0, U+1F590. Original paths © OpenMoji contributors,
+// CC BY-SA 4.0; recolored for the experiment. No asynchronous image load.
+const PALM_FILL = "M66,38c-1.3062-3.5-7.0171-2.7539-11.3713,.06-1.7618,1.1387-3.2292,1.8673-7.4167,2.7215-1.8333,0-2.2391-1.9534-1.8836-3.8665l4.199-23.441c1.195-5.9529-6.1175-8.14-7.5747-2.0134l-3.6565,20.4129c-1.8394,5.0852-2.515,0-2.515,0l-1.0147-21.9877c0-7.9583-7.82-8.4583-7.82,0l.9266,20.08c.4115,7.9309-1.512,3.4622-1.512,2.8356l-3.677-17.8734c-1.7743-7.5312-8.8056-5.5938-7.54,1.2692l3.4159,15.935c.5643,3.6861-2.3321,1.9393-2.8394,1.0535l-3.3419-7.7057c-2.7812-5.8647-8.75-3.521-6.8125,2.2915l5.6038,14.2809c.5393,1.5454,.9435,3.1347,1.2083,4.75,0,4,2.584,12.2077,4.7282,14.3519,7.695,7.695,20.1711,7.695,27.8661,0h0c5.1557-5.7893,7.6245-8.2154,9.6557-12.6529l12.3717-8.5014-1-2Z";
+const PALM_OUTLINE = "M47.9476,40.8241c1.0524,.1759,6.0224-2.6225,8.1478-4.0255,.1078-.0712,.2223-.1421,.3474-.213,4.0767-2.3119,7.0259-3.05,9.5563,.3959,.9708,1.3945,1.6556,4.3672-.0631,4.7371-7.936,2.2814-13.936,10.2814-13.936,10.2814-2.0073,2.3086-4.9867,6.8747-7.027,9.1543-7.2576,8.1088-22.24,9.3151-27.8661,0-2.5855-4.28-4.28-14.3835-5.9365-19.1019-1.2704-3.6188-5.6042-14.2812-5.6042-14.2812-1.9375-5.8125,4.0313-8.1562,6.8125-2.2912l3.1633,7.2935c.9192,2.1543,3.5826,3.0451,3.0183-.641l-3.4165-15.9358c-1.2651-6.863,5.7662-8.8,7.5405-1.2692l3.677,17.8734c0,.6266,1.9235,5.0953,1.512-2.8356l-.9266-20.0795c0-8.4583,7.82-7.9583,7.82,0l1.0147,21.9877s.6756,5.0852,2.515,0l3.6565-20.4127c1.4572-6.127,8.77-3.94,7.5747,2.0134l-4.199,23.441c-.3555,1.9131,.05,3.8665,1.8836,3.8665l.7354,.0424Z";
+let palmFillPath=null,palmOutlinePath=null;
 function drawOpenSourcePalm(ctx, cx, cy, size, hand = "Right", alpha = 1) {
-  const img = preloadTreasurePalmImage();
-  if (!img || !img.complete || !img.naturalWidth) {
-    // Keep calibration/instruction animations understandable even before the
-    // OpenMoji image is decoded or when its CDN is temporarily unavailable.
-    ctx.save();ctx.translate(cx,cy);if(hand==='Right')ctx.scale(-1,1);
-    ctx.scale(size/100,size/100);ctx.globalAlpha=alpha;
-    ctx.fillStyle='#ecf3ff';ctx.strokeStyle='#acc7ef';ctx.lineWidth=2;
-    ctx.shadowBlur=0;
-    const palm=(x,y,w,h,r)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);
-      else ctx.rect(x,y,w,h);ctx.fill();ctx.stroke();};
-    palm(-23,-11,46,46,14);
-    for(const [x,y,h] of [[-24,-40,37],[-12,-53,48],[0,-57,51],[12,-46,40]])palm(x,y,10,h,5);
-    ctx.save();ctx.translate(-24,8);ctx.rotate(-.55);palm(-12,-4,15,34,7);ctx.restore();
-    ctx.restore();return true;
-  }
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.translate(cx, cy);
-  if (hand === "Right") ctx.scale(-1, 1);
-  const previousFilter = ctx.filter;
-  ctx.filter = OPENMOJI_PALM_FILTER;
-  ctx.drawImage(img, -size/2, -size/2, size, size);
-  ctx.filter = previousFilter;
-  ctx.restore();
-  return true;
+  // Path2D is supported by current desktop/mobile experiment browsers.
+  // Drawing the vector directly means the first frame and every later frame
+  // have the exact same hand illustration, color and orientation.
+  if(!palmFillPath){palmFillPath=new Path2D(PALM_FILL);palmOutlinePath=new Path2D(PALM_OUTLINE)}
+  ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy);
+  if(hand==="Right")ctx.scale(-1,1);
+  ctx.scale(size/72,size/72);ctx.translate(-36,-36);
+  ctx.fillStyle="#dcf6ff";ctx.fill(palmFillPath);
+  ctx.strokeStyle="#0c1627";ctx.lineWidth=2.2;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke(palmOutlinePath);
+  ctx.restore();return true;
 }
-
 
 const GEM_STYLES = [
   { name: "ruby",     light: "#ff9bb0", mid: "#f04468", dark: "#8d1436", glow: "rgba(255,74,112,0.34)" },
@@ -58,9 +34,9 @@ function drawTreasureCompassCursor(ctx, cx, cy) {
 
   /* Small compass token: game-themed but still has an unambiguous center. */
   ctx.shadowBlur = 8;
-  ctx.shadowColor = "rgba(255,216,120,0.30)";
+  ctx.shadowColor = "rgba(183,223,255,0.24)";
   ctx.fillStyle = "#12243f";
-  ctx.strokeStyle = "#f4cf72";
+  ctx.strokeStyle = "#c9e6ff";
   ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI*2);
@@ -70,7 +46,7 @@ function drawTreasureCompassCursor(ctx, cx, cy) {
   ctx.shadowBlur = 0;
 
   /* Four-point compass rose. */
-  ctx.fillStyle = "#f5d77f";
+  ctx.fillStyle = "#e8f4ff";
   ctx.beginPath();
   ctx.moveTo(cx, cy-r*0.66);
   ctx.lineTo(cx+r*0.22, cy-r*0.18);

@@ -1,31 +1,31 @@
-// Fixed English synthesized narration; cue times in seconds.
+// Fixed English SLT narration, pitch raised 20 percent, with speech-preserving EQ; cue times in seconds.
 export default {
   "intro": {
-    "file": "intro.mp3",
-    "duration": 13.015,
+    "file": "intro-v6.mp3",
+    "duration": 12.626,
     "cues": [
       {
         "text": "Now you will learn a new way to control the cursor with your hands.",
         "start": 0.0,
         "speechStart": 0.22,
-        "end": 4.662
+        "end": 4.5
       },
       {
         "text": "Watch each demonstration and answer the questions that follow.",
-        "start": 4.662,
-        "speechStart": 4.882,
-        "end": 9.1698
+        "start": 4.5,
+        "speechStart": 4.72,
+        "end": 8.826
       },
       {
         "text": "You can replay each demonstration whenever you need.",
-        "start": 9.1698,
-        "speechStart": 9.3898,
-        "end": 13.015
+        "start": 8.826,
+        "speechStart": 9.046,
+        "end": 12.626
       }
     ]
   },
   "constraints": {
-    "file": "constraints.mp3",
+    "file": "constraints-v6.mp3",
     "duration": 11.6,
     "cues": [
       {
@@ -43,31 +43,31 @@ export default {
     ]
   },
   "axes": {
-    "file": "axes.mp3",
-    "duration": 15.2888,
+    "file": "axes-v6.mp3",
+    "duration": 15.1418,
     "cues": [
       {
         "text": "Each hand controls a different axis of the cursor.",
         "start": 0.0,
         "speechStart": 0.22,
-        "end": 3.8887
+        "end": 3.7418
       },
       {
         "text": "Moving your left hand up and down controls the cursor's left-to-right movement.",
-        "start": 3.8887,
-        "speechStart": 4.1087,
-        "end": 9.5888
+        "start": 3.7418,
+        "speechStart": 3.9618,
+        "end": 9.4418
       },
       {
         "text": "Moving your right hand left and right controls the cursor's up-and-down movement.",
-        "start": 9.5887,
-        "speechStart": 9.8087,
-        "end": 15.2888
+        "start": 9.4418,
+        "speechStart": 9.6618,
+        "end": 15.1418
       }
     ]
   },
   "directions": {
-    "file": "directions.mp3",
+    "file": "directions-v6.mp3",
     "duration": 19.2,
     "cues": [
       {

@@ -1,8 +1,8 @@
 /* V25 Full Instruction teaching and explicit-knowledge assessment.
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
-import narration from './narration.js';
-import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=4';
+import narration from './narration.js?v=6';
+import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=6';
 
 const ASSET = new URL('./',import.meta.url);
 const GOLD='#f4d38a', MUTED='#7287a4';
@@ -47,7 +47,7 @@ export function makeFinalQuestions(){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=5',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=6',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
@@ -178,7 +178,8 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     const bytesPromise=typeof fetch==='function'
       ?fetch(audioUrl).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).catch(()=>null)
       :Promise.resolve(null);
-    const playbackButton=button('Play explanation',()=>begin(),'fi-primary');
+    const playbackButton=button('Continue',()=>begin(false),'fi-primary');
+    playbackButton.hidden=true;playbackButton.disabled=true;
     const next=button('Continue',()=>{if(completed){recordLoop();view.viewedMs=ms(time()-pageStart);after()}},'fi-primary');
     next.hidden=true;next.disabled=true;
     ctrl.append(playbackButton,next);
@@ -237,7 +238,10 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       completed=true;played=true;completeLesson(view,lesson.duration,mode);
       if(run){run.completed=true;run.endedAt=new Date().toISOString();run.playedMs=ms(lesson.duration*1000)}
       render(lesson.duration,true);next.disabled=false;next.hidden=false;
-      playbackButton.hidden=false;playbackButton.disabled=false;playbackButton.textContent='Replay';playbackButton.classList.toggle('fi-primary',false);
+      // The introduction requires no replay control. Movement lessons still
+      // offer one replay button for synchronized narration and animation.
+      playbackButton.hidden=key==='intro';playbackButton.disabled=key==='intro';
+      playbackButton.textContent='Replay';playbackButton.classList.toggle('fi-primary',false);
       // Keep visual explanations moving after the first narrated cycle without
       // ever looping the voice. The introductory text stays on screen.
       if(art){
@@ -272,8 +276,20 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
         return Promise.resolve(webCtx.resume()).then(()=>webCtx?.state==='running').catch(()=>false);
       }catch{return Promise.resolve(false)}
     }
+    function awaitGesture(reason,gen){
+      if(closed||!running||gen!==generation)return;
+      ++generation;cancelAnimationFrame(raf);haltWeb();player.pause();try{player.currentTime=0}catch{}
+      running=false;completed=false;switching=false;startLock=false;
+      if(run){run.audioMode='autoplay_blocked';run.audioFailure=reason;run.endedAt=new Date().toISOString()}
+      // A browser that blocks automatic sound only needs a single tap.
+      // No separate audio preference or technical warning is presented.
+      playbackButton.textContent='Continue';playbackButton.classList.toggle('fi-primary',true);
+      playbackButton.disabled=false;playbackButton.hidden=false;
+      next.disabled=true;next.hidden=true;render(0);
+    }
     async function fallback(reason,t,gen){
       if(closed||!running||switching||gen!==generation||mode!=='audio')return;
+      if(run?.automatic){awaitGesture(reason,gen);return}
       switching=true;cancelAnimationFrame(raf);player.pause();if(run)run.mediaFailure=reason;
       try{
         const buffer=await Promise.race([
@@ -293,20 +309,20 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
         source.start(0,offset);raf=requestAnimationFrame(tick);
       }catch(e){if(gen===generation&&!closed&&running)captionFallback(e?.message||reason,t)}
     }
-    function begin(){
+    function begin(automatic=false){
       if(startLock||closed||running)return;
       startLock=true;recordLoop();const gen=++generation;cancelAnimationFrame(raf);haltWeb();player.pause();try{player.currentTime=0}catch{}
       completed=false;next.disabled=true;next.hidden=true;played=true;running=true;switching=false;mode='audio';clock0=time();lastT=0;lastProgress=time();
-      run={startedAt:new Date().toISOString(),audioMode:mode,muted:false,completed:false};view.playbacks.push(run);
-      // No Pause, Resume, or Mute controls; Replay becomes available only
-      // after a complete initial cycle. Explicit click unlocks mobile audio.
+      run={startedAt:new Date().toISOString(),audioMode:mode,automatic,muted:false,completed:false};view.playbacks.push(run);
+      // Start automatically if allowed. Otherwise one Continue click unlocks sound.
       playbackButton.hidden=true;playbackButton.disabled=true;render(0);
       if(player.error){try{player.load()}catch{}}
-      // Kick both the ordinary playback request and the backup unlock in
-      // this user-initiated event to respect mobile autoplay restrictions.
+      if(gen!==generation||!running)return;
+      // Native playback is attempted automatically; the Web Audio backup
+      // is unlocked only on a user gesture when the browser requires it.
       let attempt;
       try{attempt=player.play()}catch(e){attempt=Promise.reject(e)}
-      webReady=unlockWebAudio();startLock=false;
+      webReady=automatic?Promise.resolve(false):unlockWebAudio();startLock=false;
       Promise.resolve(attempt).catch(e=>{if(gen===generation&&!closed)fallback(e?.name||'media_play_failed',getT(),gen)});
       raf=requestAnimationFrame(tick);
     }
@@ -315,11 +331,10 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     const ended=()=>{if(mode==='audio')complete()};player.addEventListener('ended',ended);
     cleanupAudio=()=>{generation++;recordLoop();haltWeb();player.removeEventListener('error',err);player.removeEventListener('ended',ended);if(webCtx){try{webCtx.close().catch(()=>{})}catch{}webCtx=null}};
     render(0);
+    begin(true);
   }
-  function review(key,message,retry){
-    reset();title('Review the movement rules');
-    const card=el('div','fi-review');card.append(el('p','',message));
-    const b=button('Review explanation',()=>lesson(key,retry,true),'fi-primary');card.append(b);panel.append(card);
+  function review(key,retry){
+    reset();title('Let’s review again.');primary('Continue',()=>lesson(key,retry,true));
   }
   function logAnswer(type,answer){data.answerLog.push({roundType:type,round:data.quizRounds.length+1,...answer});return answer}
   function passCheck(){reset();title('Correct.');primary('Continue',finish)}
@@ -341,7 +356,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       }box.append(opts);g.append(box);
     }panel.append(g);const confirm=primary('Confirm',()=>{
       const answers=HANDS.map(hand=>logAnswer('constraints',{...questionRecord({type:'constraint',hand,correct:correctAxis(hand)},selected[hand],t0,changes[hand]),firstSelectionTimeMs:changes[hand][0]?.rtMs??null}));
-      if(markRound('constraints',answers)){passCheck()}else review('constraints','Not quite. Please review how each hand should move and try again.',constraintsCheck);
+      if(markRound('constraints',answers)){passCheck()}else review('constraints',constraintsCheck);
     },true);
   }
   function axisChoice(q,onAnswer,index,total){
@@ -362,7 +377,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   }
   function axesCheck(){
     const qs=shuffle(['horizontal','vertical']).map(axis=>({type:'axis',axis,correct:AXIS_RULES[axis]})),answers=[];
-    function ask(){const index=answers.length;if(index===qs.length){if(markRound('axes',answers))passCheck();else review('axes','Not quite. Let’s review how each hand controls the cursor.',axesCheck);return}
+    function ask(){const index=answers.length;if(index===qs.length){if(markRound('axes',answers))passCheck();else review('axes',axesCheck);return}
       axisChoice(qs[index],a=>{answers.push(logAnswer('axes',a));ask()},index,qs.length);
     }ask();
   }
@@ -407,7 +422,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       if(markRound('final',answers)){
         reset();title('Knowledge check complete');panel.append(el('p','fi-question','You have completed the knowledge check.'));
         primary('Continue',finish);
-      }else review('directions','Let’s review the movement rules once more before starting the task.',finalCheck);
+      }else review('directions',finalCheck);
       return
     }
       const q=qs[index],reply=a=>{answers.push(logAnswer('final',a));ask()};
