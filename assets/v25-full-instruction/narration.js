@@ -108,6 +108,42 @@ export default {
       }
     ]
   },
+  "directionsV28": {
+    "file": "directions-v28-v10.mp3",
+    "duration": 16.608,
+    "cues": [
+      {
+        "text": "Layer 3: Learn how each hand movement changes the cursor's direction.",
+        "start": 0.0,
+        "speechStart": 0.0,
+        "end": 4.55
+      },
+      {
+        "text": "Move your left hand up to move the cursor right.",
+        "start": 4.55,
+        "speechStart": 4.7596,
+        "end": 7.12
+      },
+      {
+        "text": "Move your left hand down to move the cursor left.",
+        "start": 7.12,
+        "speechStart": 7.2788,
+        "end": 9.98
+      },
+      {
+        "text": "Move your right hand right to move the cursor down.",
+        "start": 9.98,
+        "speechStart": 10.2495,
+        "end": 13.17
+      },
+      {
+        "text": "Move your right hand left to move the cursor up.",
+        "start": 13.17,
+        "speechStart": 13.5031,
+        "end": 16.608
+      }
+    ]
+  },
   "prompts": {
     "constraints": {"file":"prompt-constraints-v8.mp3","duration":2.952},
     "axes": {"file":"prompt-axes-v8.mp3","duration":3.864},

@@ -22,7 +22,7 @@ import * as fb from "./firebase.js?v=5183";
 import { getParticipant, getEnvironment, requestedExperiment } from "./participant.js";
 import * as ui from "./ui.js";
 
-const RUNNER_BUILD = "v5.18.7-bimanual-qc-audit-20260929";
+const RUNNER_BUILD = "v5.18.8-full-instruction-screenout-20261220";
 
 function detectBrowserInfo() {
   const ua = navigator.userAgent || "";
@@ -63,6 +63,24 @@ function prolificCompletionCode() {
   }
 }
 
+function instructionFailureRedirect(exp, params) {
+  const configuredUrl = exp.participantFlow?.instructionFailureRedirectUrl;
+  if (configuredUrl) {
+    try {
+      const url = new URL(configuredUrl, window.location.href);
+      if (url.protocol === "https:" && url.hostname === "app.prolific.com" && url.searchParams.get("cc")) {
+        return url.href;
+      }
+    } catch {}
+  }
+  const code = params.get("instructionFailCode") ||
+    exp.participantFlow?.instructionFailureCompletionCode;
+  if (code && /^[A-Za-z0-9_-]{3,64}$/.test(String(code))) {
+    return `https://app.prolific.com/submissions/complete?cc=${encodeURIComponent(String(code))}`;
+  }
+  return null;
+}
+
 export async function main() {
   document.documentElement.lang = "en";
   document.documentElement.setAttribute("translate", "no");
@@ -70,7 +88,9 @@ export async function main() {
 
   let exp;
   try {
-    const scriptVersion = name === "two-hand-denovo-axis-constrained-v12" ? "5188" : "5187";
+    const scriptVersion = name.includes("full-instruction")
+      ? "fi10"
+      : name === "two-hand-denovo-axis-constrained-v12" ? "5188" : "5187";
     exp = (await import(`../../experiments/${name}.js?v=${scriptVersion}`)).default;
   } catch (err) {
     return ui.fatal(
@@ -438,7 +458,13 @@ async function run(exp) {
         console.warn("Could not persist compact termination summary:", err);
       }
     }
-    showTechnicalStop(termination);
+    const failedInstruction = termination.status === "instruction_check_incomplete";
+    const failureRedirect = failedInstruction ? instructionFailureRedirect(exp, params) : null;
+    showTechnicalStop(termination, { willRedirect: saving && !!failureRedirect });
+    if (saving && failureRedirect) {
+      await ui.sleep(5000);
+      location.href = failureRedirect;
+    }
     return;
   }
 
@@ -603,8 +629,23 @@ async function showCalibrationRetry(hand) {
   await ui.waitForClick("#btn-calibration-retry");
 }
 
-function showTechnicalStop(termination) {
+function showTechnicalStop(termination, { willRedirect=false }={}) {
+  const heading = ui.$("#screen-technical-stop h2");
+  const returnNote = ui.$("#screen-technical-stop .qa-return-note");
+  if (termination?.status === "instruction_check_incomplete") {
+    if (heading) heading.textContent = "Thank you for your effort";
+    const message = `<div class="qa-message-title">You have reached the maximum number of attempts, so the study ends here.</div>` +
+      `<p class="qa-message-outro">Your responses have been recorded.</p>`;
+    ui.setHtml("#technical-stop-message", message);
+    if (returnNote) returnNote.textContent = willRedirect
+      ? "Returning you to Prolific for partial payment in 5 seconds..."
+      : "Please return the study on Prolific.";
+    ui.showScreen("screen-technical-stop");
+    return;
+  }
   const isPreflight = termination?.status === "technical_preflight_failure";
+  if (heading) heading.textContent = "Thanks for checking your setup";
+  if (returnNote) returnNote.textContent = "Please return the study on Prolific.";
   const message = isPreflight
     ? `<div class="qa-message-title">We can't get stable enough hand tracking on this setup right now, so we need to stop here.</div>` +
       `<p class="qa-message-outro">This can happen because of the camera, lighting, or device performance.</p>`
@@ -1652,4 +1693,5 @@ function nextFrame() {
 }
 
 function round(v, d) { const p = 10 ** d; return Math.round(v * p) / p; }
+
 

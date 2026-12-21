@@ -1,7 +1,7 @@
-/* V25 Full Instruction teaching and explicit-knowledge assessment.
+/* Hard-mapping Full Instruction teaching and explicit-knowledge assessment.
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
-import narration from './narration.js?v=9';
+import narration from './narration.js?v=10';
 import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=6';
 
 const ASSET = new URL('./',import.meta.url);
@@ -10,20 +10,32 @@ const DIRECTIONS=['up','down','left','right'];
 const HANDS=['Left','Right'];
 const DIR={up:{x:0,y:-1,s:'↑'},down:{x:0,y:1,s:'↓'},left:{x:-1,y:0,s:'←'},right:{x:1,y:0,s:'→'}};
 const AX={vertical:{x:0,y:1,s:'↕'},horizontal:{x:1,y:0,s:'↔'}};
-const RULES=Object.freeze({
-  'Left:up':'right','Left:down':'left','Right:right':'up','Right:left':'down'
+const RULE_SETS=Object.freeze({
+  // V25: axis swap, with rightward right-hand motion moving the cursor up.
+  v25:Object.freeze({'Left:up':'right','Left:down':'left','Right:right':'up','Right:left':'down'}),
+  // V28: the same axis swap, with the right-hand cursor direction reversed.
+  v28:Object.freeze({'Left:up':'right','Left:down':'left','Right:right':'down','Right:left':'up'})
 });
-const INVERSE=Object.fromEntries(Object.entries(RULES).map(([movement,target])=>[target,movement]));
+const mappingRules=id=>RULE_SETS[id]??RULE_SETS.v25;
+const inverseRules=rules=>Object.fromEntries(Object.entries(rules).map(([movement,target])=>[target,movement]));
+// Backward-compatible default exports for any researcher QA that imports V25 rules.
+const RULES=RULE_SETS.v25;
+const INVERSE=inverseRules(RULES);
 const PHYSICAL={Left:'vertical',Right:'horizontal'};
 const AXIS_RULES={horizontal:'Left:vertical',vertical:'Right:horizontal'};
 const MOVEMENT_LIST=['Left:up','Left:down','Right:right','Right:left'];
+const MAX_ATTEMPTS=3;
 const TITLES={constraints:'Layer 1: Learn which directions each hand can move',axes:'Layer 2: Learn which cursor axis each hand controls',directions:"Layer 3: Learn how each hand movement changes the cursor's direction"};
 // Concise on-screen rules; the original full narration and cue timing stay unchanged.
-const VISUAL_CAPTIONS={
+const BASE_VISUAL_CAPTIONS={
   constraints:['Layer 1: Learn which directions each hand can move','Left hand: up/down only','Right hand: left/right only'],
-  axes:['Layer 2: Learn which cursor axis each hand controls','Left hand up/down → cursor left/right','Right hand left/right → cursor up/down'],
-  directions:["Layer 3: Learn how each hand movement changes the cursor's direction",'Left hand up → cursor right','Left hand down → cursor left','Right hand right → cursor up','Right hand left → cursor down']
+  axes:['Layer 2: Learn which cursor axis each hand controls','Left hand up/down → cursor left/right','Right hand left/right → cursor up/down']
 };
+const directionCaptions=rules=>["Layer 3: Learn how each hand movement changes the cursor's direction",
+  ...MOVEMENT_LIST.map(movement=>{
+    const [hand,direction]=movement.split(':');
+    return `${hand} hand ${direction} → cursor ${rules[movement]}`;
+  })];
 const SIZE=300, CENTER=150, SPAN=96;
 // Render vector-style diagrams at a high backing resolution, not as scaled screenshots.
 const RESOLUTION=Math.min(4,Math.max(3,globalThis.devicePixelRatio||1));
@@ -49,17 +61,18 @@ const axisOf=d=>['up','down'].includes(d)?'vertical':'horizontal';
 const vec=(d,m=1)=>({x:DIR[d].x*m,y:DIR[d].y*m});
 const correctAxis=hand=>PHYSICAL[hand];
 
-export const STAGES=Object.freeze(['intro','constraints','constraints-check','axes','axes-check','directions','final-check','ready']);
-export {RULES,AXIS_RULES,PHYSICAL,INVERSE,outwardProgress,axisReachOffset};
-export function makeFinalQuestions(){
-  const first=shuffle(DIRECTIONS),second=shuffle(DIRECTIONS);
-  if(second[0]===first.at(-1)) second.push(second.shift());
-  return [...first,...second].map(target=>({type:'inverse',target,correct:INVERSE[target]}))
-    .concat(shuffle(MOVEMENT_LIST).map(movement=>({type:'forward',movement,correct:RULES[movement]})));
+export const STAGES=Object.freeze(['intro','constraints','constraints-check','axes','axes-check','directions','final-check','ready','post-check']);
+export {RULES,RULE_SETS,AXIS_RULES,PHYSICAL,INVERSE,outwardProgress,axisReachOffset};
+export function makeFinalQuestions(mapping='v25'){
+  const rules=mappingRules(mapping),inverse=inverseRules(rules);
+  // Eight items total: one inverse item per gem direction and one forward item
+  // per allowable hand movement. Each half is independently randomized.
+  return shuffle(DIRECTIONS).map(target=>({type:'inverse',target,correct:inverse[target]}))
+    .concat(shuffle(MOVEMENT_LIST).map(movement=>({type:'forward',movement,correct:rules[movement]})));
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=9',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=10',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
@@ -149,17 +162,20 @@ function questionRecord(q,response,t0,changes=[]){
     responseTimeMs:ms(time()-t0),selectionHistory:changes.map(x=>({...x}))};
 }
 /* DOM controller, used identically in the real trial and the isolated preview. */
-export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
+export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=>{}}={}){
   ensureStyle();
+  const mappingId=RULE_SETS[mapping]?mapping:'v25';
+  const rules=mappingRules(mappingId),inverse=inverseRules(rules);
+  const visualCaptions={...BASE_VISUAL_CAPTIONS,directions:directionCaptions(rules)};
   const existing=document.getElementById('fi-v25-overlay');existing?.remove();
   const overlay=el('div');overlay.id='fi-v25-overlay';overlay.setAttribute('role','main');
   const panel=el('section','fi-panel');overlay.append(panel);document.body.append(overlay);
-  const data={stage,startedAt:new Date().toISOString(),lessonViews:[],quizRounds:[],answerLog:[],passed:false,completed:false};
+  const data={stage,mapping:mappingId,startedAt:new Date().toISOString(),lessonViews:[],quizRounds:[],answerLog:[],passed:false,completed:false,failureReason:null};
   const started=time();
   let raf=0, audio=null, closed=false, cleanupAudio=null;
   const stop=()=>{cancelAnimationFrame(raf);raf=0;if(cleanupAudio)cleanupAudio();cleanupAudio=null; if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio.remove();audio=null}};
   const dispose=()=>{if(closed)return;closed=true;stop();overlay.remove()};
-  const finish=()=>{if(closed)return;data.completed=true;data.passed=true;data.elapsedMs=ms(time()-started);dispose();onFinish(data)};
+  const finish=(passed=true,failureReason=null)=>{if(closed)return;data.completed=true;data.passed=passed;data.failureReason=failureReason;data.elapsedMs=ms(time()-started);dispose();onFinish(data)};
   function reset(){stop();panel.replaceChildren();panel.classList.toggle('fi-visual-lesson',false)}
   function title(s){panel.append(el('h1','',s))}
   function primary(label,handler,disabled=false){const row=el('div','fi-controls');const b=button(label,handler,'fi-primary');b.disabled=disabled;row.append(b);panel.append(row);return b}
@@ -174,12 +190,12 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   // Narration and its visual demonstration run together once, then freeze.
   function lesson(key,after,review=false){
     reset();
-    const lesson=narration[key];
+    const lesson=key==='directions'&&mappingId==='v28'?narration.directionsV28:narration[key];
     // Keep each explanation to a single visual focus: the spoken sentence
     // occupies the same position as the title instead of accumulating below.
     const heading=key==='intro'?null:el('h1','fi-lesson-heading',TITLES[key]);if(heading)panel.append(heading);
     if(key!=='intro')panel.classList.toggle('fi-visual-lesson',true);
-    const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],completed:false,silentLoopMs:0,silentLoops:0};
+    const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],replayCount:0,completed:false,silentLoopMs:0,silentLoops:0};
     data.lessonViews.push(view);
     let art=null;
     if(key!=='intro'){art=simpleHandScene(key!=='constraints',key==='axes');panel.append(art.grid)}
@@ -197,7 +213,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     const bytesPromise=typeof fetch==='function'
       ?fetch(audioUrl).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}).catch(()=>null)
       :Promise.resolve(null);
-    const playbackButton=button('Continue',()=>begin(false),'fi-primary');
+    const playbackButton=button('Continue',()=>{const trigger=completed?'replay':'audio_unlock';if(trigger==='replay')view.replayCount+=1;begin(false,trigger)},'fi-primary');
     playbackButton.hidden=true;playbackButton.disabled=true;
     const next=button('Continue',()=>{if(completed){view.viewedMs=ms(time()-pageStart);after()}},'fi-primary');
     next.hidden=true;next.disabled=true;
@@ -220,7 +236,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       const c=lesson.cues[active],dur=c.end-c.start;
       if(art){
         const visible=done||t>=lesson.cues[0].speechStart;
-        const caption=visible?VISUAL_CAPTIONS[key][active]:TITLES[key];
+        const caption=visible?visualCaptions[key][active]:TITLES[key];
         if(heading.textContent!==caption)heading.textContent=caption;
       }
       const elapsed=Math.max(0,Math.min(dur,t-c.start));
@@ -245,7 +261,7 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
           drawHand(art.l,'Left',l);drawHand(art.r,'Right',r);drawTask(art.task,task);
         } else {
           if(active===0){drawHand(art.l,'Left');drawHand(art.r,'Right');drawTask(art.task,{emphasis:true});return}
-          const movement=MOVEMENT_LIST[active-1],[hand,d]=movement.split(':'),target=RULES[movement];
+          const movement=MOVEMENT_LIST[active-1],[hand,d]=movement.split(':'),target=rules[movement];
           const p=outwardProgress(elapsed,dur);
           const opt={direction:d,offset:SPAN*.72*p};
           drawHand(art.l,'Left',hand==='Left'?opt:{active:false});
@@ -328,11 +344,11 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
         source.start(0,offset);raf=requestAnimationFrame(tick);
       }catch(e){if(gen===generation&&!closed&&running)captionFallback(e?.message||reason,t)}
     }
-    function begin(automatic=false){
+    function begin(automatic=false,trigger=automatic?'autoplay':'audio_unlock'){
       if(startLock||closed||running)return;
       startLock=true;const gen=++generation;cancelAnimationFrame(raf);haltWeb();player.pause();try{player.currentTime=0}catch{}
       completed=false;next.disabled=true;next.hidden=true;played=true;running=true;switching=false;mode='audio';clock0=time();lastT=0;lastProgress=time();
-      run={startedAt:new Date().toISOString(),audioMode:mode,automatic,muted:false,completed:false};view.playbacks.push(run);
+      run={startedAt:new Date().toISOString(),audioMode:mode,automatic,trigger,muted:false,completed:false};view.playbacks.push(run);
       // Start automatically if allowed. Otherwise one Continue click unlocks sound.
       playbackButton.hidden=true;playbackButton.disabled=true;render(0);
       if(player.error){try{player.load()}catch{}}
@@ -362,13 +378,33 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
     const burst=el('div','fi-reward-burst');
     for(let i=0;i<12;i++){const spark=el('span','fi-reward-spark');spark.style.setProperty('--i',i);burst.append(spark)}
     burst.append(el('div','fi-reward-check','✓'));reward.append(burst);panel.append(reward);
-    title('Great job!');primary('Continue',finish)
+    title('Great job!');primary('Continue',()=>finish(true))
   }
   function markRound(type,answers){
     const score=answers.filter(a=>a.correct).length;
     const round={type,round:data.quizRounds.length+1,answers,score,total:answers.length,passed:score===answers.length,submittedAt:new Date().toISOString()};
     data.quizRounds.push(round);
-    return round.passed;
+    return round;
+  }
+  function failCheck(type){
+    reset();data.failedCheck=type;data.attemptsUsed=MAX_ATTEMPTS;
+    title('Thank you for your effort.');
+    panel.append(el('p','fi-question','You have reached the maximum number of attempts.'));
+    panel.append(el('p','fi-sub','Please click Continue to finish this part of the study.'));
+    primary('Continue',()=>finish(false,'maximum_attempts_reached'));
+  }
+  function scoreGate(type,answers,reviewKey,retry){
+    const round=markRound(type,answers);
+    if(round.passed)passCheck();
+    else if(round.round>=MAX_ATTEMPTS)failCheck(type);
+    else review(reviewKey,retry);
+  }
+  function quizIntro(heading,begin,{post=false}={}){
+    reset();title(heading);
+    panel.append(el('p','fi-question',post
+      ?'Please answer each question based on what you remember.'
+      :'You must answer all questions correctly to continue. You have up to three attempts.'));
+    playPrompt('final');primary('Begin',begin);
   }
   function constraintsCheck(){
     reset();title('Select the correct movement axis for each hand.');
@@ -382,9 +418,10 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       }box.append(opts);g.append(box);
     }panel.append(g);playPrompt('constraints');const confirm=primary('Confirm',()=>{
       const answers=HANDS.map(hand=>logAnswer('constraints',{...questionRecord({type:'constraint',hand,correct:correctAxis(hand)},selected[hand],t0,changes[hand]),firstSelectionTimeMs:changes[hand][0]?.rtMs??null}));
-      if(markRound('constraints',answers)){passCheck()}else review('constraints',constraintsCheck);
+      scoreGate('constraints',answers,'constraints',constraintsCheck);
     },true);
   }
+  function startConstraintsCheck(){quizIntro('Let’s check Layer 1.',constraintsCheck)}
   function axisChoice(q,onAnswer,index,total){
     reset();title('Click the hand movement that controls the highlighted cursor axis.');
     const g=scene(false,true),t0=time(),changes=[];let selected=null;
@@ -403,10 +440,11 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
   }
   function axesCheck(){
     const qs=shuffle(['horizontal','vertical']).map(axis=>({type:'axis',axis,correct:AXIS_RULES[axis]})),answers=[];
-    function ask(){const index=answers.length;if(index===qs.length){if(markRound('axes',answers))passCheck();else review('axes',axesCheck);return}
+    function ask(){const index=answers.length;if(index===qs.length){scoreGate('axes',answers,'axes',axesCheck);return}
       axisChoice(qs[index],a=>{answers.push(logAnswer('axes',a));ask()},index,qs.length);
     }ask();
   }
+  function startAxesCheck(){quizIntro('Let’s check Layer 2.',axesCheck)}
   function inverseChoice(q,onAnswer,index,total){
     reset();title('Click the correct hand movement to move the cursor to the gem.');
     const g=scene(),t0=time(),changes=[];let selected=null;const all=[];
@@ -433,32 +471,48 @@ export function mountInstruction(stage,{preview=false,onFinish=()=>{}}={}){
       b.style.left=(100*(CENTER+DIR[target].x*SPAN)/SIZE)+'%';b.style.top=(100*(CENTER+DIR[target].y*SPAN)/SIZE)+'%';
       b.setAttribute('aria-label','Cursor '+target+' target');setPressed(b,false);all.push({b,key:target});task.map.append(b)
     }
-    const animate=()=>{const elapsed=((time()-t0)%2400)/1000,p=outwardProgress(elapsed,2.4);
+    const animate=()=>{const duration=2.4,elapsed=Math.min(duration,(time()-t0)/1000),p=outwardProgress(elapsed,duration);
       drawHand(l.c,'Left',moving==='Left'?{direction:d,offset:SPAN*.72*p}:{active:false});
-      drawHand(r.c,'Right',moving==='Right'?{direction:d,offset:SPAN*.72*p}:{active:false});raf=requestAnimationFrame(animate)};
+      drawHand(r.c,'Right',moving==='Right'?{direction:d,offset:SPAN*.72*p}:{active:false});
+      if(elapsed<duration)raf=requestAnimationFrame(animate)};
     animate();playPrompt('forward');
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function finalCheck(){
-    reset();title('Let’s check your understanding!');
-    const prompt=el('p','fi-question','Use what you learned to answer each question.');panel.append(prompt);playPrompt('final');
-    const qs=makeFinalQuestions(),answers=[];
-    primary('Begin',ask);
+    const qs=makeFinalQuestions(mappingId),answers=[];
     function ask(){const index=answers.length;if(index===qs.length){
-      if(markRound('final',answers))passCheck();else review('directions',finalCheck);
+      scoreGate('final',answers,'directions',()=>startFinalCheck());
       return
     }
       const q=qs[index],reply=a=>{answers.push(logAnswer('final',a));ask()};
       if(q.type==='inverse')inverseChoice(q,reply,index,qs.length);else forwardChoice(q,reply,index,qs.length)
     }
+    ask();
   }
+  function startFinalCheck(){quizIntro('Let’s check your understanding!',finalCheck)}
+  function postCheck(){
+    const qs=makeFinalQuestions(mappingId),answers=[];
+    function ask(){const index=answers.length;if(index===qs.length){
+      const round=markRound('post',answers);data.postScore=round.score;data.postTotal=round.total;
+      reset();title('Thank you!');panel.append(el('p','fi-question','Your responses have been recorded.'));
+      primary('Continue',()=>finish(null));return
+    }
+      const q=qs[index],reply=a=>{answers.push(logAnswer('post',a));ask()};
+      if(q.type==='inverse')inverseChoice(q,reply,index,qs.length);else forwardChoice(q,reply,index,qs.length)
+    }
+    ask();
+  }
+  function startPostCheck(){quizIntro('One final check',postCheck,{post:true})}
   function ready(){
     reset();title('Ready to collect the gems?');
     const task=taskCard();task.box.style.maxWidth='350px';task.box.style.width='100%';task.box.style.alignSelf='center';drawTask(task.c,{target:'up'});panel.append(task.box);
     panel.append(el('p','fi-question','Use the movement rules you have learned to move the cursor toward each gem.'));
     panel.append(el('p','fi-sub','Make one outward movement toward each gem.'));
-    primary('Start',finish)
+    primary('Start',()=>finish(true))
   }
-  if(narration[stage])lesson(stage,finish);else if(stage==='constraints-check')constraintsCheck();else if(stage==='axes-check')axesCheck();else if(stage==='final-check')finalCheck();else if(stage==='ready')ready();else throw Error('Unknown instruction stage '+stage);
-  return {data,dispose,summary:()=>({...data,elapsedMs:ms(time()-started),endedAt:new Date().toISOString()})};
+  if(narration[stage])lesson(stage,finish);else if(stage==='constraints-check')startConstraintsCheck();else if(stage==='axes-check')startAxesCheck();else if(stage==='final-check')startFinalCheck();else if(stage==='post-check')startPostCheck();else if(stage==='ready')ready();else throw Error('Unknown instruction stage '+stage);
+  return {data,dispose,summary:()=>({...data,
+    replayCount:data.lessonViews.reduce((sum,view)=>sum+(view.replayCount||0),0),
+    playbackCount:data.lessonViews.reduce((sum,view)=>sum+(view.playbacks?.length||0),0),
+    elapsedMs:ms(time()-started),endedAt:new Date().toISOString()})};
 }
