@@ -12,19 +12,23 @@
  import {mountInstruction,STAGES} from './assets/v25-full-instruction/instruction.js?v=10';
  const params=new URLSearchParams(location.search);
  const mapping=params.get('mapping')==='v28'?'v28':'v25';
+ const requested=params.get('page');
+ // The one-shot post probe occurs after all 280 motor reaches in the real
+ // experiment. Keep it directly previewable without placing it immediately
+ // after Ready in the instruction-only walkthrough.
+ const flow=requested==='post-check'?['post-check']:STAGES.filter(stage=>stage!=='post-check');
  document.title=`${mapping.toUpperCase()} Full Instruction — Researcher Preview`;
  let active=null;
  function go(stage){
    active?.dispose();
    active=mountInstruction(stage,{preview:true,mapping,onFinish:()=>{
-     const index=STAGES.indexOf(stage);
-     if(index===STAGES.length-1){document.body.insertAdjacentHTML('beforeend',`<div id="preview-done" style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px"><div><h1>Preview complete</h1><a id="restart" href="?mapping=${mapping}&page=intro" style="color:#f4d38a">Restart</a></div></div>`);return}
-     go(STAGES[index+1])
+     const index=flow.indexOf(stage);
+     if(index===flow.length-1){document.body.insertAdjacentHTML('beforeend',`<div id="preview-done" style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px"><div><h1>Preview complete</h1><a id="restart" href="?mapping=${mapping}&page=intro" style="color:#f4d38a">Restart</a></div></div>`);return}
+     go(flow[index+1])
    }});
    document.getElementById('preview-done')?.remove();
  }
- const requested=params.get('page');
- go(STAGES.includes(requested)?requested:'intro');
+ go(flow.includes(requested)?requested:flow[0]);
 </script>
 </body>
 </html>
