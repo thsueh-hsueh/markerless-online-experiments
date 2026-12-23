@@ -1,8 +1,6 @@
-/* Shared wrapper for the two Hard full-instruction conditions.
- * It changes only the instruction/knowledge screens around an existing,
- * calibrated 280-reach motor experiment. Mapping-specific rules are supplied
- * to the shared UI so V25 and V28 never borrow one another's answer key. */
-import {mountInstruction} from '../assets/v25-full-instruction/instruction.js?v=14';
+/* Shared instruction flow and motor feedback for the two Hard conditions.
+ * Mapping-specific rules are supplied to the shared UI. */
+import {mountInstruction} from '../assets/v25-full-instruction/instruction.js?v=15';
 
 export function createHardFullInstructionExperiment(base,{
   mapping,
@@ -26,19 +24,25 @@ export function createHardFullInstructionExperiment(base,{
     const original=typeof base.trials==='function'?base.trials():base.trials;
     const trials=[];
     for(const trial of original){
-      if(trial.id==='v25_mapping_rules_bridge'){
+      if(trial.id==='v25_right_baseline_intro'){
+        trials.push(full('baseline-right'));
+      }else if(trial.id==='v25_left_baseline_intro'){
+        trials.push(full('baseline-left'));
+      }else if(trial.id==='v25_right_baseline_demo'||trial.id==='v25_left_baseline_demo'){
+        // The single-hand explanation and demonstration share one screen.
+      }else if(trial.id==='v25_mapping_rules_bridge'){
         trials.push(full('intro'),full('constraints'),full('constraints-check'));
-      }else if(trial.id==='v25_mapping_hands_intro'){
-        // Replaced by narrated hand constraints and a two-item comprehension check.
+      }else if(trial.id==='v25_mapping_hands_intro'||trial.kind==='v25_axis_practice'){
+        // The click-only constraints check replaces the old motor checks.
       }else if(trial.id==='v25_mapping_discovery_intro'){
-        // Keep the original physical-axis practice, then teach the complete
-        // cursor mapping before any de-novo learning reach.
         trials.push(full('axes'),full('axes-check'),full('directions'),full('final-check'),full('ready'));
       }else if(trial.id==='v25_final_knowledge'){
         // Replace the old six-dropdown probe with the same randomized eight
         // click questions used pre-task. This post-task probe is one-shot and
         // gives no correctness feedback, review, or retry.
         trials.push(full('post-check'));
+      }else if(trial.v13Phase==='cardinal_learning'){
+        trials.push({...trial,fullInstructionFeedback:true});
       }else{
         trials.push(trial);
       }
@@ -55,7 +59,8 @@ export function createHardFullInstructionExperiment(base,{
     const learningIndex=trials.findIndex(trial=>trial.id==='v25_cardinal_1');
     const postIndex=trials.findIndex(trial=>trial.instructionStage==='post-check');
     const lastMotorIndex=trials.reduce((last,trial,index)=>trial.v14Study?index:last,-1);
-    if(gateIndex<0||learningIndex<=gateIndex)throw Error('Final pre-task knowledge gate must precede learning');
+    if(gateIndex<0||trials[gateIndex+1]?.instructionStage!=='ready'||learningIndex!==gateIndex+2)
+      throw Error('Final knowledge check must lead directly through Ready to learning');
     if(postIndex<=lastMotorIndex)throw Error('Post-task knowledge probe must follow all 280 motor reaches');
     if(trials.some(trial=>trial.v21FinalKnowledge===true))throw Error('Legacy final knowledge screen must be replaced');
     return trials;

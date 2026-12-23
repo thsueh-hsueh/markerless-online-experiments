@@ -1,7 +1,7 @@
 /* Hard-mapping Full Instruction teaching and explicit-knowledge assessment.
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
-import narration from './narration.js?v=14';
+import narration from './narration.js?v=15';
 import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=6';
 
 const ASSET = new URL('./',import.meta.url);
@@ -24,6 +24,8 @@ const INVERSE=inverseRules(RULES);
 const PHYSICAL={Left:'vertical',Right:'horizontal'};
 const AXIS_RULES={horizontal:'Left:vertical',vertical:'Right:horizontal'};
 const MOVEMENT_LIST=['Left:up','Left:down','Right:right','Right:left'];
+const BASELINE_HANDS={'baseline-right':'Right','baseline-left':'Left'};
+const BASELINE_EXAMPLE_MS=2500;
 const MAX_ATTEMPTS=3;
 const TITLES={constraints:'Learn which directions each hand can move',axes:'Learn which cursor axis each hand controls',directions:"Learn how each hand movement changes the cursor's direction"};
 const SIZE=300, CENTER=150, SPAN=96;
@@ -62,7 +64,7 @@ export function makeFinalQuestions(mapping='v25'){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=14',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=15',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
@@ -126,6 +128,21 @@ function drawReadyTask(c,elapsedMs=0){
     drawGem(ctx,x,y,20*pulse,i,elapsedMs+i*130);ctx.restore();
   }
   drawTreasureCompassCursor(ctx,CENTER,CENTER);ctx.restore();
+}
+function drawBaselineReach(c,hand,index,elapsedMs){
+  const ctx=ctxFor(c);
+  const direction=index===0?DIR.up:DIR.right;
+  const progress=outwardProgress(elapsedMs/1000,BASELINE_EXAMPLE_MS/1000);
+  const targetX=CENTER+direction.x*SPAN,targetY=CENTER+direction.y*SPAN;
+  const handX=CENTER+direction.x*SPAN*progress,handY=CENTER+direction.y*SPAN*progress;
+  ctx.save();
+  ctx.setLineDash([4,5]);
+  dot(ctx,CENTER,CENTER,23);
+  ctx.strokeStyle='rgba(147,181,216,.48)';
+  ctx.beginPath();ctx.moveTo(CENTER,CENTER);ctx.lineTo(targetX,targetY);ctx.stroke();
+  ctx.restore();
+  drawGem(ctx,targetX,targetY,19,index,elapsedMs);
+  drawOpenSourcePalm(ctx,handX,handY,108,hand);
 }
 function panelTitle(card,label){card.append(el('div','fi-card-title',label))}
 function handCard(hand,cls='fi-hand-demo'){
@@ -513,6 +530,23 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
     ask();
   }
   function startPostCheck(){quizIntro('One final check',postCheck,{post:true})}
+  function baselineLesson(hand){
+    title(`Move your ${hand.toLowerCase()} hand toward the gem in one smooth movement.`);
+    const art=handCard(hand,'fi-baseline-demo');
+    art.box.classList.add('fi-baseline-card');
+    panel.append(art.box);
+    const next=primary('Continue',()=>finish(),true);
+    const shownAt=time();
+    const duration=2*BASELINE_EXAMPLE_MS;
+    function animate(){
+      const elapsed=Math.min(time()-shownAt,duration);
+      const example=elapsed<BASELINE_EXAMPLE_MS?0:1;
+      drawBaselineReach(art.c,hand,example,elapsed-example*BASELINE_EXAMPLE_MS);
+      if(elapsed<duration)raf=requestAnimationFrame(animate);
+      else next.disabled=false;
+    }
+    animate();
+  }
   function ready(){
     reset();title('Ready to collect the gems?');
     const task=taskCard();task.box.classList.add('fi-ready-task');task.box.style.maxWidth='420px';task.box.style.width='100%';task.box.style.alignSelf='center';panel.append(task.box);
@@ -521,9 +555,17 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
     const copy=el('div','fi-ready-copy');
     copy.append(el('p','fi-question','Use the movement rules you have learned to move the cursor toward each gem.'));
     copy.append(el('p','fi-question','Make one outward movement toward each gem.'));panel.append(copy);
-    primary('Start',()=>finish(true))
+    primary('Start',()=>finish(true));
+    playPrompt('ready');
   }
-  if(narration[stage])lesson(stage,finish);else if(stage==='constraints-check')startConstraintsCheck();else if(stage==='axes-check')startAxesCheck();else if(stage==='final-check')startFinalCheck();else if(stage==='post-check')startPostCheck();else if(stage==='ready')ready();else throw Error('Unknown instruction stage '+stage);
+  if(BASELINE_HANDS[stage])baselineLesson(BASELINE_HANDS[stage]);
+  else if(narration[stage])lesson(stage,finish);
+  else if(stage==='constraints-check')startConstraintsCheck();
+  else if(stage==='axes-check')startAxesCheck();
+  else if(stage==='final-check')startFinalCheck();
+  else if(stage==='post-check')startPostCheck();
+  else if(stage==='ready')ready();
+  else throw Error('Unknown instruction stage '+stage);
   return {data,dispose,summary:()=>({...data,
     replayCount:data.lessonViews.reduce((sum,view)=>sum+(view.replayCount||0),0),
     playbackCount:data.lessonViews.reduce((sum,view)=>sum+(view.playbacks?.length||0),0),

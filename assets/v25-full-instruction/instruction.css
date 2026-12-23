@@ -41,6 +41,9 @@
 #fi-v25-overlay .fi-ready-task .fi-task-map {width:min(100%,340px);max-width:340px}
 #fi-v25-overlay .fi-ready-copy {display:flex;flex-direction:column;align-items:center;gap:8px}
 #fi-v25-overlay .fi-ready-copy .fi-question {font:650 clamp(18px,2.1vw,24px)/1.35 system-ui,sans-serif}
+#fi-v25-overlay .fi-baseline-card {width:min(100%,680px);align-self:center}
+#fi-v25-overlay .fi-baseline-demo {max-width:clamp(160px,53vh,400px)}
+#fi-v25-overlay .fi-panel:has(.fi-baseline-card) h1 {font-size:clamp(22px,2.5vw,32px);text-wrap:balance}
 #fi-v25-overlay .fi-caption-area {min-height:clamp(80px,13vh,120px); display:flex; flex-direction:column; gap:5px; align-items:center; justify-content:center}
 #fi-v25-overlay .fi-caption-area p {font:550 clamp(16px,1.7vw,21px)/1.35 system-ui,sans-serif;color:var(--fi-muted);margin:0;max-width:1020px}
 #fi-v25-overlay .fi-caption-area p.fi-current {font-weight:700;color:var(--fi-gold)}

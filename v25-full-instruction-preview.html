@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hard Full Instruction — Researcher Preview</title>
-<link rel="stylesheet" href="assets/v25-full-instruction/instruction.css?v=14" data-fi-v25-style="1">
+<link rel="stylesheet" href="assets/v25-full-instruction/instruction.css?v=15" data-fi-v25-style="1">
 <style>html,body{margin:0;background:#071225;min-height:100%;font-family:system-ui;color:#f5f7ff}</style>
 </head>
 <body>
 <script type="module">
- import {mountInstruction,STAGES} from './assets/v25-full-instruction/instruction.js?v=14';
+ import {mountInstruction,STAGES} from './assets/v25-full-instruction/instruction.js?v=15';
  const params=new URLSearchParams(location.search);
  const mapping=params.get('mapping')==='v28'?'v28':'v25';
  const requested=params.get('page');
  // The one-shot post probe occurs after all 280 motor reaches in the real
  // experiment. Keep it directly previewable without placing it immediately
  // after Ready in the instruction-only walkthrough.
- const flow=requested==='post-check'?['post-check']:STAGES.filter(stage=>stage!=='post-check');
+ const standalone=['baseline-right','baseline-left','post-check'];
+ const flow=standalone.includes(requested)?[requested]:STAGES.filter(stage=>stage!=='post-check');
  document.title=`${mapping.toUpperCase()} Full Instruction — Researcher Preview`;
  let active=null;
  function go(stage){

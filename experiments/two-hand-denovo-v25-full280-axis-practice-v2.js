@@ -2466,6 +2466,7 @@ function setTrackingLossOverlay(show, mode = "missing", expectedHand = null) {
 }
 
 let treasureTooSlowTimer = null;
+const INCORRECT_RESPONSE_LABEL = "Incorrect response";
 
 function showDiscoveryAttemptWarning(kind = "too_slow", durationMs = TOO_SLOW_WARNING_MS) {
   if (typeof document === "undefined") return;
@@ -2477,6 +2478,9 @@ function showDiscoveryAttemptWarning(kind = "too_slow", durationMs = TOO_SLOW_WA
   if (kind === "too_short") {
     if (title) title.textContent = "TOO SHORT!";
     if (sub) sub.textContent = "Move farther toward the gem.";
+  } else if (kind === "incorrect_response") {
+    if (title) title.textContent = INCORRECT_RESPONSE_LABEL;
+    if (sub) sub.textContent = "Try a different movement.";
   } else if (kind === "try_another_movement") {
     if (title) title.textContent = "TRY ANOTHER MOVEMENT";
     if (sub) sub.textContent = "Try a different movement.";
@@ -5271,15 +5275,18 @@ const legacyExperiment = {
               initialLeftHandDirectionDeg,initialRightHandDirectionDeg,
             };
 
+            if (timedOut && trial.fullInstructionFeedback) {
+              record.movementWarning = directionCorrectAtTimeout ? "too_slow" : "incorrect_response";
+            }
             state.reaches.push(record);
             state.completedReaches += 1;
             addEvent(timedOut ? "discovery_attempt_timeout" : "discovery_attempt_endpoint",record);
 
             if (timedOut) {
               state.timedOutReaches += 1;
-              // V24: show a non-mirrored, large center warning for too-slow
-              // attempts, even during the axis-constrained formal blocks.
-              if (trial.v14Study && !trial.v25NoFeedbackTransfer) showTooSlowWarning(TOO_SLOW_WARNING_MS);
+              if (trial.v14Study && !trial.v25NoFeedbackTransfer) {
+                showDiscoveryAttemptWarning(record.movementWarning ?? "too_slow",TOO_SLOW_WARNING_MS);
+              }
               else if (!trial.axisConstrained) {
                 if (timeoutFailureType === "correct_direction_too_slow") {
                   showTooSlowWarning(700);
@@ -5287,9 +5294,7 @@ const legacyExperiment = {
                   showTryAnotherMovementWarning(700);
                 }
               }
-              // Axis-constrained formal trials have only one instruction-style
-              // movement popup: the confirmed Off-axis movement overlay.
-              // Timeout types remain in the dataset, without a second prompt.
+              // Preserve deadline and direction diagnostics alongside the displayed warning.
               addEvent("discovery_timeout_feedback",{
                 mapping:trial.mapping,
                 targetDirection:state.currentTargetDirection,
@@ -7535,6 +7540,7 @@ function axisFormalViolation(state,trial,left,right,tMs,addEvent){
     endpointDirectionalErrorDeg:null,initialDirectionalErrorDeg:null,
     endedAtMs:tMs,targetIndex:state.targetIndex,
     left:{...delta.Left},right:{...delta.Right}};
+  if(trial.fullInstructionFeedback)rec.movementWarning='incorrect_response';
   state.reaches.push(rec);
   state.completedReaches+=1; // V12: includes unsuccessful formal reaches in 160 scheduled attempts.
   state.phase='return_home';
@@ -7543,7 +7549,7 @@ function axisFormalViolation(state,trial,left,right,tMs,addEvent){
   axisAddEvent(addEvent,'axis_off_axis_violation',rec);
   return rec;
 }
-function axisShowOffAxisOverlay(show){
+function axisShowOffAxisOverlay(show,label='Incorrect movement detected!'){
   if(typeof document==='undefined'||!document.body)return;
   let overlay=document.getElementById('axis-offaxis-overlay');
   if(!overlay){
@@ -7567,6 +7573,10 @@ function axisShowOffAxisOverlay(show){
     overlay=document.createElement('div');overlay.id='axis-offaxis-overlay';
     overlay.innerHTML='<div class="axis-warning-card"><div class="axis-warning-title">Incorrect movement detected!</div><div class="axis-warning-sub">Remember, your left hand can only move UP and DOWN, and your right hand can only move LEFT and RIGHT.</div></div>';
     document.body.appendChild(overlay);
+  }
+  if(show){
+    const title=overlay.querySelector('.axis-warning-title');
+    if(title.textContent!==label)title.textContent=label;
   }
   const tracking=document.getElementById('treasure-tracking-overlay');
   overlay.classList.toggle('show',!!show&&!tracking?.classList.contains('show'));
@@ -9401,6 +9411,7 @@ function v22ScoreDiagnostic(rec,trial){
 }
 function v22ReadableMiss(rec){
   if(rec.hit===true)return 'HIT';
+  if(rec.movementWarning==='incorrect_response')return INCORRECT_RESPONSE_LABEL;
   if(rec.earlyReturnAbort)return 'TOO SHORT';
   if(rec.timedOut)return 'TOO SLOW!';
   return 'MISSED';
@@ -11338,7 +11349,7 @@ const experiment={
     legacyExperiment.draw(ctx,args);
     if(args.trial.v14Study && !args.trial.v25NoFeedbackTransfer && args.state?.v21RecentOutcome?.hit===false &&
        args.state.phase!=='attempt_feedback' &&
-       !['TOO SHORT','TOO SLOW!'].includes(args.state.v21RecentOutcome.label) &&
+       !['TOO SHORT','TOO SLOW!',INCORRECT_RESPONSE_LABEL].includes(args.state.v21RecentOutcome.label) &&
        args.tMs-(args.state.v21RecentOutcome.tMs??-10000)<550) {
       const c=ctx.canvas, W=c.__logicalWidth||c.clientWidth||c.width;
       // #stage .mirror flips the canvas in CSS. Undo that flip for this
@@ -11354,7 +11365,8 @@ const experiment={
     axisShowGateWrongOverlay(false);
     axisShowOffAxisOverlay(args.trial.axisConstrained===true &&
       args.state?.phase==='return_home' &&
-      Number.isFinite(args.state.axisFlashUntil) && args.tMs<args.state.axisFlashUntil);
+      Number.isFinite(args.state.axisFlashUntil) && args.tMs<args.state.axisFlashUntil,
+      args.trial.fullInstructionFeedback?INCORRECT_RESPONSE_LABEL:undefined);
     // Numeric percent is rendered in a single fixed DOM badge for all stages.
   },
   onTrialEnd(args) {
