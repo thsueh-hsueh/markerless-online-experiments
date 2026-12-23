@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic proprioception · Validation pilot V3</title>
+<style>
+:root{color-scheme:light;--ink:#172527;--muted:#596a70;--bg:#f5f7f6;--line:#dbe4e1;--green:#126c5f;--right:#087687;--left:#b16b13;--white:#fff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1320px;margin:auto;padding:32px 28px 56px}h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,3.5vw,40px);line-height:1.12;letter-spacing:-.045em}h2{font-size:19px;letter-spacing:-.025em}h3{font-size:15px}p{color:var(--muted)}.head{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;margin-bottom:26px}.head p{margin-top:8px;max-width:760px}.tag{white-space:nowrap;background:#e7f1ed;color:#126c5f;padding:7px 12px;border-radius:20px;font-size:13px;font-weight:700}.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 3px 16px #233a3010}.left,.right{display:grid;gap:16px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.camera{position:relative;background:#162326;border-radius:10px;overflow:hidden;aspect-ratio:4/3}.camera canvas{width:100%;height:100%;display:block}.camera .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#c6d7d7;pointer-events:none;padding:20px}.camera .empty p{color:#c6d7d7}.camera .empty strong{font-size:18px}.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}button{font:inherit;font-weight:650;cursor:pointer;border:1px solid #c9d7d3;background:#fff;color:var(--ink);border-radius:8px;padding:10px 15px;min-height:42px}button:hover:not(:disabled){background:#eef5f1}button.primary{background:var(--green);color:white;border-color:var(--green)}button.primary:hover:not(:disabled){background:#0e5a4f}button:disabled{opacity:.42;cursor:not-allowed}button:focus-visible,select:focus-visible{outline:3px solid #8bc2b9;outline-offset:3px}select{font:inherit;padding:9px 12px;border:1px solid #c9d7d3;border-radius:8px;background:white;color:var(--ink)}.caption{font-size:13px;color:var(--muted)}.notice{margin-top:14px;padding:12px 14px;background:#edf5f2;border-radius:9px;color:#23584e}.notice.warn{background:#fff2de;color:#804606}.notice.err{background:#fde9e7;color:#963e37}.steps{display:grid;gap:10px}.step{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border-bottom:1px solid #e9eeec;padding:0 0 12px}.step:last-child{border:0;padding-bottom:0}.step p{font-size:13px;margin-top:3px}.signal{display:grid;grid-template-columns:minmax(0,1fr) 72px 72px;column-gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #edf0ef}.signal:last-child{border:0}.signal strong{font-weight:650}.metric{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}.r{color:var(--right)}.l{color:var(--left)}.summary{display:flex;gap:18px;flex-wrap:wrap}.summary div{min-width:85px}.summary strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}.summary span{font-size:12px;color:var(--muted)}.trace{width:100%;height:185px;display:block}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#56686c;margin:7px 0 0}.swatch{display:inline-block;width:11px;height:3px;vertical-align:middle;margin-right:5px}.target{background:#142126;border-radius:10px;overflow:hidden;margin-top:12px}.target canvas{display:block;width:100%;height:auto;aspect-ratio:2/1}.target-top{display:flex;justify-content:space-between;gap:12px;color:#dceaea;padding:14px 16px 0;font-size:16px;font-variant-numeric:tabular-nums}.hidden{display:none!important}.phase{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}.static-guide{margin:0 0 12px;padding:14px 16px;border:1px solid #b9d7cf;background:#edf5f2;border-radius:10px}.static-guide .guide-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.static-guide .guide-angle{font-size:34px;line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums}.static-guide .guide-action{font-size:18px;font-weight:700}.static-guide p{font-size:13px}.static-guide.hold{background:#e4f4ed;border-color:#8ebdaa}.metric.flag{color:#9d631b}.ref-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}.ref-table th,.ref-table td{text-align:left;padding:6px 4px;border-bottom:1px solid #e9eeec}.ref-table input{width:100%;min-width:0;font:inherit;padding:7px;border:1px solid #c9d7d3;border-radius:6px}.ref-fields{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.ref-fields label{display:grid;gap:4px;flex:1;min-width:150px}.ref-fields select,.ref-fields input{max-width:100%;font:inherit;padding:7px;border:1px solid #c9d7d3;border-radius:7px;background:white}.ref-fields input{width:100%}.footer{margin-top:18px;font-size:13px;color:var(--muted)}@media(max-width:900px){main{padding:22px 15px}.head{flex-direction:column}.layout{grid-template-columns:1fr}.card{padding:15px}.target canvas{height:auto}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body><main>
+<header class="head"><div><h1>Dynamic proprioception validation</h1><p>Test palm-position tracking against independently measured forearm inclination. Pose and palm-scale signals are retained for comparison.</p></div><span class="tag">Validation V3 · local data only</span></header>
+<div class="layout">
+<section class="left">
+<div class="card"><div class="section-head"><h2>Camera setup</h2><span class="caption" id="quality">Camera off</span></div>
+<div class="static-guide hidden" id="staticGuide" aria-live="off"><div class="guide-top"><span class="guide-action" id="staticAction">Move into position</span><span class="caption" id="staticProgress">1 / 9</span></div><div class="guide-top"><span class="guide-angle" id="staticAngle">90°</span><strong id="staticTime">2 s</strong></div><p id="staticInstruction">Angle above the table. Keep both elbows planted and wrists neutral.</p></div>
+<div class="camera" id="cameraView"><canvas id="cameraCanvas" width="640" height="480" aria-label="Mirrored webcam view with landmark overlays"></canvas><div class="empty" id="empty"><div><strong>Set up your laptop camera</strong><p>Keep shoulders, elbows and both hands visible.</p></div></div></div>
+<div class="target hidden" id="targetWrap"><div class="target-top"><strong>Follow the ring</strong><span id="targetTime">30 s</span></div><canvas id="targetCanvas" width="600" height="300" aria-label="Mover follows the blue target ring using the right forearm"></canvas></div>
+<div class="controls"><button class="primary" id="cameraStart">Enable camera</button><button id="cameraStop" disabled>Stop camera</button><button id="sync" disabled>Mark sync event</button></div><p class="caption" style="margin-top:10px">Use bright, even lighting. Rest both elbows on a table. Keep wrists neutral and shoulders, elbows and hands visible. Do not move the camera after calibration. Stop if you feel discomfort.</p>
+<div class="notice" id="status" role="status" aria-live="polite">Enable the camera to begin. No video or data is uploaded.</div></div>
+<div class="card"><div class="section-head"><h2>Measurement</h2><span class="phase" id="phase">Ready</span></div>
+
+<div class="summary"><div><strong id="frameN">0</strong><span>Recorded frames</span></div><div><strong id="fps">—</strong><span>Recorded samples/s</span></div><div><strong id="liveRate">—</strong><span>Live processed samples/s</span></div><div><strong id="cameraRate">—</strong><span>Camera reported FPS</span></div><div><strong id="detect">—</strong><span>Both hands detected</span></div><div><strong id="poseDetect">—</strong><span>Both Pose angles usable</span></div><div><strong id="rawPoseDetect">—</strong><span>Both raw Pose estimates</span></div></div>
+<p class="caption" style="margin-top:12px">Frame rates and detection are descriptive quality indicators. Raw Pose estimates are retained even when geometry, visibility or identity checks flag them. No missing data are interpolated.</p></div>
+</section>
+<section class="right">
+<div class="card"><div class="section-head"><h2>Protocol</h2><label class="caption" for="mode">Mode</label><select id="mode"><option value="solo">Solo check</option><option value="dyadic">Two-person tracking</option></select></div>
+<div class="steps">
+<div class="step"><div><h3>Calibrate movement</h3><p>Move from upright to your lowest comfortable position (aim for 30° above the table), then upright again. Hold at each endpoint. Use the same range in the tests.</p></div><button id="calibrate" disabled>Calibrate 18 s</button></div>
+<div class="step" id="staticStep"><div><h3>Fixed-position check</h3><p>9 positions: 90° → 30° → 90° in 15° steps. Move for 2 s, hold for 4 s. If using a phone, start its side-view video before this test and keep audio on. The cues mark each transition and hold.</p></div><button id="staticStart" disabled>Start 54 s</button></div>
+<div class="step hidden" id="gripStep"><div><h3>Check the Mover’s grip</h3><p>The helper gently holds the right forearm. Both stay still for 5 seconds.</p></div><button id="grip" disabled>Check grip</button></div>
+<div class="step"><div><h3 id="recordTitle">Record a movement</h3><p id="recordHint">Move both forearms together, then vary their speeds. Test the signals for 30 seconds.</p></div><button class="primary" id="record" disabled>Start 30 s</button></div>
+</div><div class="controls"><button id="abort" disabled>End phase early</button><button id="reset" disabled>New session</button></div>
+</div>
+<div class="card" id="signalCard"><div class="section-head"><h2>Live candidate signals</h2><span class="caption">Raw values + calibrated proxies</span></div>
+<div class="signal caption"><span>Method</span><span class="metric r">Right</span><span class="metric l">Left</span></div>
+<div class="signal"><span><strong>A · Palm position</strong><br><span class="caption">Normalized V1 image y</span></span><span class="metric r" id="aR">—</span><span class="metric l" id="aL">—</span></div>
+<div class="signal"><span><strong>B · Pose elbow angle</strong><br><span class="caption">Raw elbow joint angle, not inclination (extension = 180°); * = quality flag</span></span><span class="metric r" id="bR">—</span><span class="metric l" id="bL">—</span></div>
+<div class="signal"><span><strong>C · Palm + scale</strong><br><span class="caption">Experimental two-cue proxy, dimensionless</span></span><span class="metric r" id="cR">—</span><span class="metric l" id="cL">—</span></div>
+<p class="caption" id="poseQuality" style="margin-top:8px">Pose quality: no camera</p><canvas class="trace" id="trace" width="600" height="185" aria-label="Recent calibrated traces from the right arm"></canvas>
+<div class="legend"><span><i class="swatch" style="background:#087687"></i>A: palm</span><span><i class="swatch" style="background:#7c56b2"></i>B: pose (normalized)</span><span><i class="swatch" style="background:#b16b13"></i>C: palm + apparent width</span></div>
+<p class="caption" style="margin-top:8px">Plot shows right-arm calibrated signals over the latest 8 seconds. B uses identity-accepted estimates with adequate landmark visibility. The trace rescales to keep out-of-range values visible.</p>
+</div>
+<div class="card" id="referenceCard"><div class="section-head"><h2>Independent reference</h2></div>
+<p class="caption">Optional for this pilot, required for an accuracy estimate. Film one arm from the side (camera perpendicular to the movement plane, table edge visible). Measure elbow-to-wrist inclination relative to the table during the last 2 s of each hold. Enter measured angles, not the requested targets. Leave unavailable values blank.</p>
+<div id="referenceEmpty" class="notice">Complete a fixed-position check to enter measurements.</div>
+<div id="referenceForm" class="hidden"><div class="ref-fields"><label class="caption">Fixed-position trial<select id="referenceTrial"></select></label><label class="caption">Reference method<select id="referenceSource"><option value="">Select a method</option><option value="side_video">Side-view video, manually measured</option><option value="goniometer">Physical goniometer / inclinometer</option><option value="other_independent">Other independent instrument</option></select></label></div>
+<div class="ref-fields"><label class="caption">Optional reference notes<input id="referenceNotes" type="text" placeholder="e.g. right arm, phone side view"></label></div>
+<table class="ref-table"><thead><tr><th>Requested</th><th>Hold (s)</th><th>Right (°)</th><th>Left (°)</th></tr></thead><tbody id="referenceRows"></tbody></table>
+<p class="caption" id="referenceStatus" style="margin-top:8px">Measurements are saved with this session and exported in JSON. No video upload is needed.</p></div></div>
+<div class="card"><div class="section-head"><h2>Export session</h2></div><p class="caption">Download timestamps, raw landmarks (JSON), candidate signals, calibration, quality flags, cue markers and independent reference entries. Send the JSON for analysis. CSV contains frame signals only.</p>
+<div class="controls"><button id="csv" disabled>Download CSV</button><button id="json" disabled>Download JSON</button></div></div>
+</section>
+</div><p class="footer">Uses the existing repository’s MediaPipe Hand and Pose trackers, V1 hand-assignment routine and target generator. No Firebase connection; all captured landmarks remain in the browser until you download them.</p>
+</main>
+<script type="module">
+import {createTracker} from './js/core/tracker.js';
+import {startCamera,stopCamera} from './js/core/camera.js';
+import {__test as v1} from './experiments/dyadic-elbow-tilt-proprioception-v1.js';
+const $=id=>document.getElementById(id);
+const R=['R','L']; const PALM=[0,5,9,13,17]; const VIRTUAL_TARGET_MS=1000; const CODE_VERSION='2026-12-23-v3'; const CAL_LEVELS=[90,30,90], CAL_MS=18000; const STATIC_LEVELS=[90,75,60,45,30,45,60,75,90], MOVE_MS=2000, HOLD_MS=4000, STATIC_MS=STATIC_LEVELS.length*(MOVE_MS+HOLD_MS);
+let video=null, hand=null, pose=null, running=false, loading=false, generation=0, loopHandle=null;
+let phase=null, phaseStart=0, phaseDuration=0, mode='solo', calibration=null, gripPassed=false, phaseRows=[], rows=[], events=[], records=[], notes=[], lastFrame=null, latest=null, traceData=[], startEpoch=Date.now(), target=null;
+let sessionId=makeId(), sizes=null, actualFrames=0, validHands=0, validPose=0, sampleIntervals=0, sampleElapsed=0, rawPoseFrames=0, staticCueKey=null, references={}, recentMedia=[], cameraSettings=null, phaseStartEpoch=null, phaseCueEvents=[];
+const snap=document.createElement('canvas'), snapCtx=snap.getContext('2d',{willReadFrequently:false});
+const cc=$('cameraCanvas').getContext('2d'), tc=$('trace').getContext('2d'), dc=$('targetCanvas').getContext('2d');
+function makeId(){return new Date().toISOString().replace(/[:.]/g,'-')+'-'+(crypto.randomUUID?.()||Math.random().toString(36).slice(2,10));}
+const n=x=>typeof x==='number'&&Number.isFinite(x);
+const value=x=>n(x)?x:null;
+const fmt=(x,d=2)=>n(x)?x.toFixed(d):'—';
+function status(text,type=''){ $('status').textContent=text; $('status').className='notice'+(type?' '+type:'');}
+function calcQuantile(vals,q){let a=vals.filter(n).sort((a,b)=>a-b);if(!a.length)return null;let z=(a.length-1)*q,i=Math.floor(z);return a[i]+(a[Math.min(i+1,a.length-1)]-a[i])*(z-i);}
+function corr(a,b){let p=[];for(let i=0;i<a.length;i++)if(n(a[i])&&n(b[i]))p.push([a[i],b[i]]);if(p.length<10)return null;let x=p.reduce((s,v)=>s+v[0],0)/p.length,y=p.reduce((s,v)=>s+v[1],0)/p.length;let xx=0,yy=0,xy=0;for(let [u,v] of p){xx+=(u-x)**2;yy+=(v-y)**2;xy+=(u-x)*(v-y);}return xx>0&&yy>0?xy/Math.sqrt(xx*yy):null;}
+function scale(x,s){return n(x)&&s&&s.half>0?(x-s.mid)/s.half:null;}
+function range(a,lo=-Infinity,hi=Infinity){let p5=calcQuantile(a,.05),p95=calcQuantile(a,.95);if(!n(p5)||!n(p95))return null;let l=Math.max(p5,lo),h=Math.min(p95,hi);return h>l?{mid:(l+h)/2,half:(h-l)/2,p5,p95}:null;}
+function clone(x){return JSON.parse(JSON.stringify(x));}
+function resetV1(){Object.assign(v1.calib,{done:false,R:null,L:null,M:null});v1.resetTracking();}
+function medianDirection(xs){let vec=xs.filter(x=>x&&n(x.x)&&n(x.y));if(!vec.length)return null;let x=vec.reduce((s,v)=>s+v.x,0),y=vec.reduce((s,v)=>s+v.y,0),m=Math.hypot(x,y);return m>0?{x:x/m,y:y/m}:null;}
+function modeLabel(xs){let c={};for(const x of xs)if(x&&x!=='?')c[x]=(c[x]||0)+1;return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||null;}
+function fitCalibration(data){
+ let out={R:null,L:null}, issues=[], warnings=[];
+ for(const role of R){
+   const h=data.map(x=>x[role]);const ys=h.map(x=>x.y),ws=h.map(x=>x.w),angles=h.map(x=>x.angle);
+   const coverage=h.filter(x=>n(x.y)).length/Math.max(1,h.length);
+   const endpoint=(step)=>data.filter(x=>x.calStep===step&&x.calSegment==='hold'&&x.calSegmentMs>=1000).map(x=>x[role].y).filter(n);
+   const top1=endpoint(1),bottom=endpoint(2),top2=endpoint(3);
+   const top=calcQuantile([...top1,...top2],.5),low=calcQuantile(bottom,.5),full=range(ys);
+   const a=n(top)&&n(low)&&low>top?{mid:(top+low)/2,half:(low-top)/2,p5:full?.p5??null,p95:full?.p95??null,top,low,endpointCounts:[top1.length,bottom.length,top2.length],topReturnDifference:Math.abs(calcQuantile(top1,.5)-calcQuantile(top2,.5))}:null;
+   if(Math.min(top1.length,bottom.length,top2.length)<5)issues.push(role+': endpoint hold samples missing');
+   if(a&&a.topReturnDifference>a.half*.5)warnings.push(role+': upright endpoint changed on return');
+   const w=range(ws),b=range(angles),rB=corr(ys,angles),rW=corr(ys,ws);
+   if(coverage<.80||!a||a.half<.04)issues.push(role+': insufficient palm movement or detection');
+   if(h.filter(x=>n(x.angle)).length/Math.max(1,h.length)<.8||!b||b.half<3||!n(rB)||Math.abs(rB)<.3)warnings.push(role+': Pose angle calibration weak');
+   if(!w||w.half<.001||!n(rW)||rW<.3)warnings.push(role+': palm width is not a consistent forward-motion cue');
+   const valid=h.filter(x=>n(x.y));
+   out[role]={A:a,B:b?{...b,sign:n(rB)&&rB<0?-1:1}:null,Cwidth:w,yAngleCorrelation:rB,yWidthCorrelation:rW,coverage,
+      poseCoverage:h.filter(x=>n(x.angle)).length/Math.max(1,h.length),cx:calcQuantile(valid.map(x=>x.x),.5),dir:medianDirection(valid.map(x=>x.dir)),label:modeLabel(valid.map(x=>x.label))};
+   if(n(a?.p5)&& (a.p5<.03||a.p95>.97))issues.push(role+': hand left the frame');
+ }
+ if(n(out.R.cx)&&n(out.L.cx)&&!(out.R.cx<out.L.cx))issues.push('Hand identities appear reversed');
+ return {ok:issues.length===0,issues,warnings,arms:out};
+}
+function applyCalibration(c){for(const role of R){let a=c.arms[role];v1.calib[role]={cx:a.cx,cy:a.A.mid,half:a.A.half,label:a.label,dir:a.dir};}v1.calib.done=true;v1.resetTracking();}
+function angle3(a,b,c){if(!a||!b||!c||![a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z].every(n))return null;const u=[a.x-b.x,a.y-b.y,a.z-b.z],v=[c.x-b.x,c.y-b.y,c.z-b.z];const den=Math.hypot(...u)*Math.hypot(...v);return den>1e-8?Math.acos(Math.max(-1,Math.min(1,u.reduce((s,x,i)=>s+x*v[i],0)/den)))*180/Math.PI:null;}
+const pi={R:[12,14,16],L:[11,13,15]};
+function choosePose(pr,assign,hl,trackingMode=currentMode()){
+  let options=[];
+  for(let i=0;i<pr.landmarks.length;i++){
+    let p=pr.landmarks[i];let d=[],byRole={R:null,L:null};
+    for(let role of R){let c=assign[role],w=p[pi[role][2]],hw=c?hl[c.i]?.[0]:null;
+      if(w&&hw&&n(w.x)&&n(w.y)&& (w.visibility??0)>=.5){byRole[role]=Math.hypot(w.x-hw.x,w.y-hw.y);d.push(byRole[role]);}
+    }
+    const mean=d.length?d.reduce((s,x)=>s+x,0)/d.length:null;
+    options.push({i,cost:n(mean)?mean+.12*(2-d.length):Infinity,distance:mean,matched:d.length,byRole});
+  }
+  options.sort((a,b)=>a.cost-b.cost);
+  const best=options[0],next=options[1],solo=trackingMode==='solo';
+  const single=solo&&options.length===1;
+  const accepted=!!best&&(single||(!solo&&best.matched>0&&best.distance<=.15&&(!next||next.cost-best.cost>=.025)));
+  // A single-person pose remains selected even if the Hand and Pose wrist coordinates disagree.
+  // Multiple poses in solo mode are not assigned; raw candidate and all model landmarks are still exported.
+  const reason=!best?'no_pose':single?'solo_single_pose':solo?'solo_multiple_poses':!best.matched?'no_wrist_match':best.distance>.15?'wrist_mismatch':next&&next.cost-best.cost<.025?'ambiguous_pose':'dyadic_matched';
+  const candidate=best?.i??-1;
+  return {i:accepted?candidate:-1,candidate,ambiguous:!!best&&!accepted,distance:best?.distance??null,matched:best?.matched??0,byRole:best?.byRole??{R:null,L:null},reason,trackingMode};
+}
+function arm(role,ass,pr,selection){
+ const p=selection.candidate>=0?pr.landmarks[selection.candidate]:null,w=selection.candidate>=0?pr.worldLandmarks[selection.candidate]:null,ids=pi[role];
+ const landmarkVisibility=p?ids.map(i=>value(p[i]?.visibility)):null;
+ const conf=landmarkVisibility?.every(n)?Math.min(...landmarkVisibility):null;
+ const rawAngle=angle3(w?.[ids[0]],w?.[ids[1]],w?.[ids[2]]);
+ const dist=selection.byRole?.[role]??null,distanceFlag=!n(dist)?'unmatched':dist>.15?'mismatch':'matched';
+ const identityAccepted=selection.i>=0&&(selection.trackingMode==='solo'||distanceFlag==='matched');
+ const angle=identityAccepted&&n(conf)&&conf>=.5?rawAngle:null;
+ const poseQuality=!n(rawAngle)?'no_estimate':!identityAccepted?'identity_unconfirmed':!n(conf)||conf<.5?'low_visibility':distanceFlag!=='matched'?'wrist_'+distanceFlag:'ok';
+ let handC=ass[role], a=calibration?.arms[role],A=scale(handC?.y,a?.A),B=scale(angle,a?.B),W=scale(handC?.w,a?.Cwidth);
+ if(n(B)) B*=a.B.sign;
+ const C=n(A)&&n(W)?(A+W)/2:null;
+ return {x:value(handC?.x),y:value(handC?.y),w:value(handC?.w),dir:handC?.dir??null,label:handC?.label??null,handIndex:handC?.i??-1,angle:value(angle),rawAngle:value(rawAngle),visibility:value(conf),landmarkVisibility,poseWristMatchDistance:value(dist),poseIdentityAccepted:identityAccepted,poseQuality,poseDistanceFlag:distanceFlag,A:value(A),B:value(B),C:value(C),widthProxy:value(W),aOutsideCalibration:n(A)?Math.abs(A)>1.1:null};
+}
+function staticState(ms,levels=STATIC_LEVELS){
+ const dur=MOVE_MS+HOLD_MS,step=Math.min(levels.length-1,Math.max(0,Math.floor(ms/dur))),elapsed=Math.max(0,Math.min(dur,ms-step*dur)),segment=elapsed<MOVE_MS?'move':'hold';
+ return {step:step+1,nominalAngle:levels[step],direction:step===0?'initial':levels[step]<levels[step-1]?'descending':'ascending',segment,segmentMs:segment==='move'?elapsed:elapsed-MOVE_MS,remainingMs:segment==='move'?MOVE_MS-elapsed:dur-elapsed};
+}
+function renderStatic(ms){
+ const levels=phase==='calibration'?CAL_LEVELS:STATIC_LEVELS,st=staticState(ms,levels),key=st.step+':'+st.segment;
+ $('staticGuide').classList.toggle('hold',st.segment==='hold');$('staticAction').textContent=st.segment==='hold'?'Hold still':'Move into position';$('staticProgress').textContent=st.step+' / '+levels.length;$('staticAngle').textContent=st.nominalAngle+'°';$('staticTime').textContent=Math.ceil(st.remainingMs/1000)+' s';
+ $('staticInstruction').textContent=st.segment==='hold'?'Keep both forearms still at the requested angle.':'Angle above the table (90° = upright). Keep elbows planted and wrists neutral.';
+ if(key!==staticCueKey){staticCueKey=key;const cuePerf=performance.now();phaseCueEvents.push({step:st.step,segment:st.segment,nominalAngle:st.nominalAngle,phaseMs:cuePerf-phaseStart,epochMs:performance.timeOrigin+cuePerf,frequencyHz:st.segment==='hold'?880:520});playCue(st.segment==='hold'?880:520);}
+ return st;
+}
+function currentMode(){return $('mode').value;}
+function refreshReferenceList(){
+ const select=$('referenceTrial'),old=select.value,complete=records.filter(r=>r.kind==='static'&&r.completed);
+ select.textContent=''; for(const report of complete){const o=document.createElement('option');o.value=String(report.id);o.textContent='Trial '+report.id+' · '+report.frames+' frames';select.appendChild(o);}
+ if(complete.length){select.value=complete.some(r=>String(r.id)===old)?old:String(complete.at(-1).id);}
+ $('referenceEmpty').classList.toggle('hidden',!!complete.length);$('referenceForm').classList.toggle('hidden',!complete.length);
+ renderReference();
+}
+function currentReference(){const id=Number($('referenceTrial').value);if(!records.some(r=>r.id===id&&r.kind==='static'&&r.completed))return null;return references[id]??(references[id]={phaseId:id,source:'',notes:'',entries:STATIC_LEVELS.map((nominalAngle,i)=>({step:i+1,nominalAngle,referenceWindowStartMs:i*6000+4000,referenceWindowEndMs:i*6000+6000,R:null,L:null}))});}
+function referenceStatus(){
+ const ref=currentReference();if(!ref)return;
+ const count=ref.entries.flatMap(e=>[e.R,e.L]).filter(n).length;
+ $('referenceStatus').textContent=count+' / 18 measured angles entered.'+(count&&!ref.source?' Select the independent reference method before interpreting accuracy.':' Values will be exported in JSON; blank angles are missing.');
+}
+function setReference(ref,step,role,raw){const parsed=String(raw).trim()===''?null:Number(raw);if(parsed!==null&&(!n(parsed)||parsed<0||parsed>180)){ref.entries[step-1][role]=null;return false;}ref.entries[step-1][role]=parsed;return true;}
+function renderReference(){
+ const ref=currentReference(),body=$('referenceRows');body.textContent='';if(!ref)return;
+ $('referenceSource').value=ref.source;$('referenceNotes').value=ref.notes;
+ for(const e of ref.entries){
+   const tr=document.createElement('tr');
+   for(const v of [e.nominalAngle+'°'+(e.step>5?' ↑':''), (e.referenceWindowStartMs/1000)+'–'+(e.referenceWindowEndMs/1000)]){const td=document.createElement('td');td.textContent=v;tr.appendChild(td);}
+   for(const role of R){const td=document.createElement('td'),inp=document.createElement('input');inp.type='number';inp.min='0';inp.max='180';inp.step='0.1';inp.placeholder='—';inp.value=n(e[role])?String(e[role]):'';inp.setAttribute('aria-label','Step '+e.step+' '+(role==='R'?'right':'left')+' measured degrees');inp.oninput=()=>{if(!setReference(ref,e.step,role,inp.value))inp.setCustomValidity('Enter a measured angle from 0 to 180 degrees');else inp.setCustomValidity('');referenceStatus();};td.appendChild(inp);tr.appendChild(td);}
+   body.appendChild(tr);
+ }
+ referenceStatus();
+}
+function updateControls(){let has=!!video&&running,active=!!phase,dy=currentMode()==='dyadic';
+ $('cameraStart').disabled=has||loading; $('cameraStop').disabled=!has&&!loading;
+ $('mode').disabled=active; $('calibrate').disabled=!has||active;
+ $('staticStep').classList.toggle('hidden',dy);$('staticStart').disabled=!has||active||dy||!calibration?.ok; $('gripStep').classList.toggle('hidden',!dy);$('grip').disabled=!has||active||!calibration?.ok;
+ $('record').disabled=!has||active||!calibration?.ok||(dy&&!gripPassed);$('sync').disabled=!has; $('abort').disabled=!active;
+ $('csv').disabled=!rows.length||active;$('json').disabled=!rows.length||active;$('reset').disabled=active||(!rows.length&&!calibration);
+ $('recordTitle').textContent=dy?'Record matching trial':'Record a movement';$('recordHint').textContent=dy?'Mover follows the ring. Feeler covers their eyes, relaxes the right arm and copies with the left.':'Move both forearms together, then vary their speeds. Test the signals for 30 seconds.';
+}
+function beginPhase(kind,sec){if(!running||phase||(kind==='static'&&(currentMode()!=='solo'||!calibration?.ok)))return;phase=kind;phaseStart=performance.now();phaseStartEpoch=performance.timeOrigin+phaseStart;phaseCueEvents=[];phaseDuration=sec*1000;phaseRows=[];traceData=[];if(kind==='calibration'){calibration=null;gripPassed=false;resetV1();}else v1.resetTracking();if(kind==='record'&&currentMode()==='dyadic')target=v1.generateTrajectory(7301+records.filter(x=>x.kind==='record').length,sec*1000);else target=null;
+ mode=currentMode();staticCueKey=null;const guided=kind==='static'||kind==='calibration';$('staticGuide').classList.toggle('hidden',!guided);$('signalCard').classList.toggle('hidden',guided);if(guided)renderStatic(0);$('targetWrap').classList.toggle('hidden',!target);$('cameraView').classList.toggle('hidden',!!target);if(target)$('targetTime').textContent=sec+' s';status(kind==='static'?'Follow the requested forearm positions. Use a physical or side-view reference if available, not the live candidate values.':kind==='calibration'?'Follow the endpoint prompts. Move to the lowest position you will use in the test, then return upright.':kind==='grip'?'Hold still for five seconds. Keep both Feeler hands visible.':mode==='dyadic'?'Mover: follow the ring. Feeler: keep your right arm relaxed and match with the left.':'Now tilt both forearms.');updateControls();if(!guided)playCue(660);}
+function playCue(freq){try{const ac=audioCtx||(audioCtx=new (window.AudioContext||window.webkitAudioContext)());ac.resume();let o=ac.createOscillator(),g=ac.createGain();o.frequency.value=freq;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.2);}catch{}}
+let audioCtx;
+function endPhase(completed=true){
+ if(!phase)return;const kind=phase,finished=phaseRows.slice();phase=null;
+ let report={id:records.length+1,kind,mode,completed,phaseStartEpoch,phaseStartPerfMs:phaseStart,cueEvents:phaseCueEvents.slice(),processedSamplesPerSecond:finished.length>1?(finished.length-1)*1000/(finished.at(-1).perfMs-finished[0].perfMs):null,durationMs:Math.round(performance.now()-phaseStart),frames:finished.length,calibrationId:kind==='calibration'?null:calibration?.id??null};
+ if(kind==='calibration'){
+   const fit=fitCalibration(finished);fit.id=records.length+1;fit.completed=completed;fit.ok=fit.ok&&completed&&finished.length>=40;
+   if(!completed||finished.length<40)fit.issues.push('Calibration did not complete with sufficient samples');
+   report.calibration=fit;calibration=fit.ok?fit:null;
+   if(fit.ok){applyCalibration(fit);status('Calibration complete.'+(fit.warnings.length?' Warnings: '+fit.warnings.join('; ')+'.':' Ready to record.'),fit.warnings.length?'warn':'');}
+   else {resetV1();status('Calibration unsuccessful: '+fit.issues.join('; ')+'. Adjust position and retry.','warn');}
+ }else if(kind==='grip'){
+   let m=finished.filter(x=>x.moverIndex>=0),both=finished.filter(x=>n(x.R.y)&&n(x.L.y)).length/Math.max(1,finished.length);
+   let frac=m.length/Math.max(1,finished.length);
+   gripPassed=completed&&finished.length>=20&&both>=.80;
+   if(gripPassed&&frac>=.5)v1.calib.M={x:calcQuantile(m.map(x=>x.mX),.5),y:calcQuantile(m.map(x=>x.mY),.5)};
+   else v1.calib.M=null;
+   report.grip={passed:gripPassed,bothHandsFraction:both,moverFraction:frac,moverHome:v1.calib.M};
+   status(gripPassed?'Grip check complete. '+(frac<.5?'Mover hand often obscured; interpret identity flags carefully.':'Ready for matching trial.'):'Grip check failed. Reposition and try again.',gripPassed&&frac>=.5?'':'warn');
+ }else{
+   const valid=finished.filter(x=>n(x.R.y)&&n(x.L.y)).length, p=finished.filter(x=>n(x.R.angle)&&n(x.L.angle)).length;
+   report.bothHandsFraction=valid/Math.max(1,finished.length);report.bothPoseFraction=p/Math.max(1,finished.length);report.bothRawPoseFraction=finished.filter(x=>n(x.R.rawAngle)&&n(x.L.rawAngle)).length/Math.max(1,finished.length);
+   if(kind==='static'){
+     report.nominalReferenceOnly=true;
+     report.steps=STATIC_LEVELS.map((nominalAngle,i)=>{
+       const hold=finished.filter(x=>x.staticStep===i+1&&x.staticSegment==='hold');const last2=hold.filter(x=>x.staticSegmentMs>=2000);
+       return {step:i+1,nominalAngle,direction:i===0?'initial':i<=4?'descending':'ascending',holdFrames:hold.length,referenceWindowFrames:last2.length,referenceWindowStartMs:i*6000+4000,referenceWindowEndMs:i*6000+6000,arms:Object.fromEntries(R.map(role=>{const vals=hold.map(x=>x[role]);return [role,{handCoverage:vals.filter(x=>n(x.y)).length/Math.max(1,hold.length),rawPoseCoverage:vals.filter(x=>n(x.rawAngle)).length/Math.max(1,hold.length),usablePoseCoverage:vals.filter(x=>n(x.angle)).length/Math.max(1,hold.length),medianY:calcQuantile(vals.map(x=>x.y),.5),medianRawAngle:calcQuantile(vals.map(x=>x.rawAngle),.5),medianA:calcQuantile(vals.map(x=>x.A),.5),medianB:calcQuantile(vals.map(x=>x.B),.5),medianC:calcQuantile(vals.map(x=>x.C),.5),referenceMedianY:calcQuantile(last2.map(x=>x[role].y),.5),referenceMedianB:calcQuantile(last2.map(x=>x[role].B),.5),referenceMedianC:calcQuantile(last2.map(x=>x[role].C),.5),outsideCalibrationFraction:vals.filter(x=>x.aOutsideCalibration===true).length/Math.max(1,vals.filter(x=>n(x.A)).length)}];}))};
+     });
+   }
+   status((completed?(kind==='static'?'Fixed-position check complete.':'Trial complete.'):'Trial stopped early.')+' Download the session or record another trial. '+valid+'/'+finished.length+' frames had both assigned hands.',completed?'':'warn');
+ }
+ records.push(report);phaseRows=[];target=null;staticCueKey=null;$('staticGuide').classList.add('hidden');$('signalCard').classList.remove('hidden');if(kind==='static')refreshReferenceList();$('targetWrap').classList.add('hidden');$('cameraView').classList.remove('hidden');$('phase').textContent='Ready';playCue(440);updateControls();
+}
+function addFrame(fr){let prev=phaseRows.at(-1);if(prev&&fr.mediaMs>prev.mediaMs){sampleIntervals++;sampleElapsed+=fr.mediaMs-prev.mediaMs;}rows.push(fr);phaseRows.push(fr);actualFrames++;if(n(fr.R.y)&&n(fr.L.y))validHands++;if(n(fr.R.angle)&&n(fr.L.angle))validPose++;if(n(fr.R.rawAngle)&&n(fr.L.rawAngle))rawPoseFrames++;}
+function fpsText(){return sampleElapsed>0?(sampleIntervals*1000/sampleElapsed).toFixed(1):'—';}
+function drawCamera(ass,pr,selection){
+ let c=$('cameraCanvas');if(c.width!==snap.width||c.height!==snap.height){c.width=snap.width;c.height=snap.height; c.parentElement.style.aspectRatio=snap.width+'/'+snap.height;}
+ let W=c.width,H=c.height;cc.save();cc.translate(W,0);cc.scale(-1,1);cc.drawImage(snap,0,0);cc.restore();cc.lineWidth=3;
+ let coords=p=>[(1-p.x)*W,p.y*H];
+ const p=selection.i>=0?pr.landmarks[selection.i]:null;
+ for(let role of R){let color=role==='R'?'#55d7e7':'#ffcb70',h=ass[role];
+  if(p){const ids=pi[role];if(ids.every(i=>p[i]&&(p[i].visibility??0)>=.5)){cc.strokeStyle=color;cc.beginPath();ids.forEach((i,k)=>{let [x,y]=coords(p[i]);k?cc.lineTo(x,y):cc.moveTo(x,y);});cc.stroke();for(let i of ids){let [x,y]=coords(p[i]);cc.fillStyle=color;cc.beginPath();cc.arc(x,y,4,0,Math.PI*2);cc.fill();}}}
+  if(h){let [x,y]=coords(h);cc.beginPath();cc.arc(x,y,10,0,Math.PI*2);cc.fillStyle=color;cc.fill();cc.strokeStyle='#112327';cc.stroke();cc.fillStyle='#112327';cc.font='bold 12px system-ui';cc.textAlign='center';cc.fillText(role,x,y+4);}
+ }
+ if(ass.M){let [x,y]=coords(ass.M);cc.beginPath();cc.arc(x,y,7,0,Math.PI*2);cc.fillStyle='#ddd';cc.fill();}
+}
+function renderTrace(t){let c=$('trace'),W=c.width,H=c.height;tc.clearRect(0,0,W,H);tc.fillStyle='#f8faf9';tc.fillRect(0,0,W,H);let X=35,Y=15,WW=W-X-10,HH=H-Y-25;const extent=Math.max(1.5,Math.ceil(Math.max(0,...traceData.filter(p=>p.t>=t-8000).flatMap(p=>['A','B','C'].map(k=>n(p[k])?Math.abs(p[k]):0)))*2)/2);tc.font='11px system-ui';tc.textAlign='right';for(let v of [-extent,0,extent]){let yy=Y+HH*(extent-v)/(2*extent);tc.strokeStyle='#dbe4e1';tc.beginPath();tc.moveTo(X,yy);tc.lineTo(W-10,yy);tc.stroke();tc.fillStyle='#687b7b';tc.fillText(v.toString(),X-5,yy+4);}tc.save();tc.beginPath();tc.rect(X,Y,WW,HH);tc.clip();
+ for(let [key,color] of [['A','#087687'],['B','#7c56b2'],['C','#b16b13']]){tc.strokeStyle=color;tc.lineWidth=2;tc.beginPath();let prev=null;for(let p of traceData){if(!n(p[key])||p.t<t-8000){prev=null;continue;}let x=X+WW*(p.t-(t-8000))/8000,y=Y+HH*(extent-p[key])/(2*extent);if(!prev||p.t-prev>150)tc.moveTo(x,y);else tc.lineTo(x,y);prev=p.t;}tc.stroke();}tc.restore();tc.textAlign='left';tc.fillStyle='#687b7b';tc.fillText('−8 s',X,H-7);tc.textAlign='right';tc.fillText('Now',W-10,H-7);}
+function drawTarget(x,t){let c=$('targetCanvas'),W=c.width,H=c.height;dc.fillStyle='#142126';dc.fillRect(0,0,W,H);const tx=W*.34,A=H*.36,sy=v=>H/2+Math.max(-1.3,Math.min(1.3,v))*A;
+ dc.strokeStyle='#61747f';dc.lineWidth=3;dc.beginPath();dc.moveTo(tx,sy(-1));dc.lineTo(tx,sy(1));dc.stroke();dc.strokeStyle='#87c9ff';dc.lineWidth=2;dc.beginPath();for(let i=0;i<=30;i++){let k=i/30,xx=tx+W*.5*k,y=sy(v1.targetAt(target,t+900*k));i?dc.lineTo(xx,y):dc.moveTo(xx,y);}dc.stroke();let ut=v1.targetAt(target,t);dc.beginPath();dc.arc(tx,sy(ut),19,0,Math.PI*2);dc.strokeStyle='#87c9ff';dc.lineWidth=3;dc.stroke();
+ if(n(x.R.A)){dc.fillStyle=Math.abs(x.R.A-ut)<=.20?'#6ce4ac':'#ffcb70';dc.beginPath();dc.arc(tx,sy(x.R.A),7,0,Math.PI*2);dc.fill();}else{dc.fillStyle='#ffb2a8';dc.font='bold 15px system-ui';dc.fillText('Right hand not detected',18,20);}
+ dc.fillStyle='#b9c8c9';dc.font='12px system-ui';dc.textAlign='center';dc.fillText('Upright',tx,15);dc.fillText('Forward',tx,H-10);dc.textAlign='left';}
+function updateLive(frame,ass,pr,sel){for(let role of R){let x=frame[role];$('a'+role).textContent=fmt(x.A);$('b'+role).textContent=n(x.rawAngle)?fmt(x.rawAngle,1)+'°'+(x.poseQuality==='ok'?'':' *'):'—';$('b'+role).classList.toggle('flag',n(x.rawAngle)&&x.poseQuality!=='ok');$('c'+role).textContent=fmt(x.C);}
+ $('quality').textContent=(n(frame.R.y)&&n(frame.L.y)?'2 hands':'Hand missing')+' · '+(n(frame.R.angle)&&n(frame.L.angle)?'Pose usable':'Pose flagged');
+ $('poseQuality').textContent='Pose: '+sel.reason.replaceAll('_',' ')+' · R '+frame.R.poseQuality.replaceAll('_',' ')+' · L '+frame.L.poseQuality.replaceAll('_',' ')+' · wrist distance R '+fmt(frame.R.poseWristMatchDistance,3)+' / L '+fmt(frame.L.poseWristMatchDistance,3);
+ $('frameN').textContent=actualFrames;$('fps').textContent=fpsText();$('detect').textContent=actualFrames?Math.round(100*validHands/actualFrames)+'%':'—';$('poseDetect').textContent=actualFrames?Math.round(100*validPose/actualFrames)+'%':'—';$('rawPoseDetect').textContent=actualFrames?Math.round(100*rawPoseFrames/actualFrames)+'%':'—';
+ const live=recentMedia.length>1?(recentMedia.length-1)*1000/(recentMedia.at(-1).captureNow-recentMedia[0].captureNow):null;$('liveRate').textContent=fmt(live,1);let now=frame.mediaMs;traceData.push({t:now,A:frame.R.A,B:frame.R.B,C:frame.R.C});traceData=traceData.filter(p=>p.t>=now-8000);drawCamera(ass,pr,sel);renderTrace(now);if(target)drawTarget(frame,frame.phaseMs??0);
+}
+function frameLoop(g,now,meta={}){
+ if(!running||g!==generation||!video)return;
+ const media=n(meta.mediaTime)?meta.mediaTime*1000:video.currentTime*1000;
+ try{
+  if(media!==lastFrame&&video.readyState>=2&&video.videoWidth){
+    lastFrame=media;const captureNow=performance.now();recentMedia.push({media,captureNow});recentMedia=recentMedia.filter(x=>captureNow-x.captureNow<=3000);const tMs=Math.max(0,captureNow-phaseStart);
+    if(phase&&tMs>=phaseDuration)endPhase(true);
+    if(snap.width!==video.videoWidth||snap.height!==video.videoHeight){snap.width=video.videoWidth;snap.height=video.videoHeight;sizes={width:snap.width,height:snap.height};}
+    snapCtx.drawImage(video,0,0,snap.width,snap.height);
+    // Both models receive exactly the same copied image and monotonic timestamp.
+    let t0=performance.now(),hr=hand.track(snap,captureNow),t1=performance.now(),pr=pose.track(snap,captureNow),t2=performance.now();
+    const cand=v1.makeCandidates(hr.landmarks,hr.handedness); // matches V1's 0.75 aspect default
+    const ass=phase==='calibration'||!calibration?v1.assignByLanes(cand):v1.assignIdentity(cand,currentMode()==='dyadic');v1.updateTracking(ass);
+    const sel=choosePose(pr,ass,hr.landmarks,phase==='calibration'?'solo':phase?mode:currentMode()),st=phase==='static'?staticState(tMs):null,ct=phase==='calibration'?staticState(tMs,CAL_LEVELS):null,fr={sessionId,mode:phase?mode:currentMode(),phase,phaseId:phase?records.length+1:null,calibrationId:calibration?.id??null,frame:rows.length+1,mediaMs:media,perfMs:captureNow,epochMs:performance.timeOrigin+captureNow,phaseMs:phase?tMs:null,handMs:t1-t0,poseMs:t2-t1,handCount:cand.length,poseCount:pr.landmarks.length,selectedPose:sel.i,poseCandidate:sel.candidate,poseSelectionReason:sel.reason,poseTrackingMode:sel.trackingMode,poseAmbiguous:sel.ambiguous,poseMatchDistance:sel.distance,poseMatchedHands:sel.matched,handErrorCount:hand.errorCount,poseErrorCount:pose.errorCount,
+      presentedFrames:value(meta.presentedFrames),calStep:ct?.step??null,calNominalAngle:ct?.nominalAngle??null,calSegment:ct?.segment??null,calSegmentMs:ct?.segmentMs??null,staticStep:st?.step??null,staticNominalAngle:st?.nominalAngle??null,staticDirection:st?.direction??null,staticSegment:st?.segment??null,staticSegmentMs:st?.segmentMs??null,target:target?v1.targetAt(target,tMs):null,moverIndex:ass.M?.i??-1,mX:value(ass.M?.x),mY:value(ass.M?.y),R:arm('R',ass,pr,sel),L:arm('L',ass,pr,sel)};
+    if(phase){fr.raw={handImage:hr.landmarks,handWorld:hr.worldLandmarks,handedness:hr.handedness,poseImage:pr.landmarks,poseWorld:pr.worldLandmarks};addFrame(fr);}
+    latest=fr;updateLive(fr,ass,pr,sel);
+  }
+  if(phase){let ms=Math.max(0,phaseDuration-(performance.now()-phaseStart));$('phase').textContent=(phase==='calibration'?'Calibrate':phase==='grip'?'Grip check':phase==='static'?'Fixed positions':'Recording')+' · '+Math.ceil(ms/1000)+' s';if(target)$('targetTime').textContent=Math.ceil(ms/1000)+' s';if((phase==='static'||phase==='calibration')&&ms>0)renderStatic(phaseDuration-ms);if(ms===0)endPhase(true);}
+ }catch(e){if(phase)endPhase(false);shutdown(false);status('Tracking stopped: '+e.message,'err');return;}
+ schedule(g);
+}
+function schedule(g){if(!running||g!==generation)return;if(typeof video.requestVideoFrameCallback==='function') loopHandle={type:'video',id:video.requestVideoFrameCallback((now,meta)=>frameLoop(g,now,meta))};else loopHandle={type:'raf',id:requestAnimationFrame(now=>frameLoop(g,now))};}
+async function enable(){if(loading||running)return;loading=true;const g=++generation;updateControls();status('Loading camera and Hand + Pose models. The first launch may take a moment.');let v=null,ht=null,pt=null;
+ try{
+   v=await startCamera({width:640,height:480});if(g!==generation){stopCamera(v);return;}video=v;
+   ht=await createTracker('hand',{numHands:3});if(g!==generation){ht.close();return;}hand=ht;
+   pt=await createTracker('pose',{numPoses:2});if(g!==generation){pt.close();return;}pose=pt;
+   running=true;lastFrame=null;recentMedia=[];const track=video.srcObject?.getVideoTracks?.()[0];const settings=track?.getSettings?.()??{};cameraSettings={width:settings.width??null,height:settings.height??null,frameRate:settings.frameRate??null,facingMode:settings.facingMode??null};$('cameraRate').textContent=fmt(cameraSettings.frameRate,1); $('empty').classList.add('hidden');status('Camera ready. Start without the helper in view and calibrate. Hand '+hand.delegate+' / Pose '+pose.delegate+'.');
+   notes.push({event:'camera_started',time:Date.now(),handDelegate:hand.delegate,poseDelegate:pose.delegate,cameraSettings});schedule(g);
+ }catch(e){if(g===generation){shutdown(false);status(e.message,'err');}else{try{ht?.close();}catch{}try{pt?.close();}catch{}try{stopCamera(v);}catch{}}}
+ finally{if(g===generation){loading=false;updateControls();}}
+}
+function shutdown(show=true){if(phase)endPhase(false);running=false;loading=false;generation++;if(loopHandle){if(loopHandle.type==='video')video?.cancelVideoFrameCallback?.(loopHandle.id);else cancelAnimationFrame(loopHandle.id);}loopHandle=null;
+ try{hand?.close();}catch{}try{pose?.close();}catch{}try{stopCamera(video);}catch{}hand=null;pose=null;video=null;lastFrame=null;recentMedia=[];$('liveRate').textContent='—';$('cameraRate').textContent='—';calibration=null;gripPassed=false;resetV1();$('empty').classList.remove('hidden');cc.clearRect(0,0,cc.canvas.width,cc.canvas.height);$('quality').textContent='Camera off';if(show)status('Camera stopped. Existing session data can still be downloaded. Recalibrate after restarting.');updateControls();}
+function newSession(){if(phase)return;if(rows.length&&!confirm('Clear all unsaved session data? Download first if needed.'))return;rows=[];records=[];events=[];notes=[];references={};refreshReferenceList();actualFrames=validHands=validPose=rawPoseFrames=sampleIntervals=sampleElapsed=0;sessionId=makeId();startEpoch=Date.now();calibration=null;gripPassed=false;traceData=[];resetV1();$('frameN').textContent='0';$('fps').textContent=$('detect').textContent=$('poseDetect').textContent=$('rawPoseDetect').textContent='—';status('New session. Calibrate again before recording.');updateControls();}
+function syncEvent(){if(!running)return;let p=performance.now();events.push({id:events.length+1,epochMs:performance.timeOrigin+p,perfMs:p,mediaMs:video.currentTime*1000,phase,nearestRecordedFrame:rows.length});playCue(1000);status('Sync marker '+events.length+' recorded.');}
+function sessionMeta(){return {codeVersion:CODE_VERSION,sessionId,startEpoch,videoSize:sizes,modes:records.map(r=>r.mode),userAgent:navigator.userAgent,mediaTimeNote:'mediaMs refers to camera stream time; may reset after restarting. epochMs and perfMs are monotonic-in-session anchors. A sync marker records button time, not an externally synchronized ground truth.',cameraSettings,referenceMeasurements:Object.values(references),referencePolicy:'Reference values are independently entered measurements for the last 2 s of each hold, not nominal targets. Blank = missing. Fit on descending positions and evaluate on ascending positions without refitting as an initial within-session check. Angle accuracy and timing require external reference quality and synchronization.',calibrationProtocol:{levels:CAL_LEVELS,moveMs:MOVE_MS,holdMs:HOLD_MS,endpointWindow:'last 3 seconds of each hold, A midpoint/half derived from median upright and lowest endpoints'},calibrationDefinition:'A uses V1 palm y; B uses pose world included elbow angle; normalized B sign determined by calibration covariance with A; C = (A + normalized apparent palm width)/2. C is an unvalidated dimensionless composite, not a degree estimate.',posePolicy:'Solo: one Pose selected regardless of Hand–Pose wrist distance; multiple people are flagged. Dyadic: identity selection requires distance <= 0.15 and an unambiguous best candidate, plus per-arm wrist match. angle requires accepted identity and min visibility >= 0.5; rawAngle is the best candidate estimate even if flagged. All raw Pose candidates are saved. Neither rawAngle nor angle is ground truth.',staticProtocol:{levels:STATIC_LEVELS,moveMs:MOVE_MS,holdMs:HOLD_MS,reference:'Nominal forearm angle above table, not measured elbow included angle or ground truth. Use independent reference for accuracy.'},notes,events,phaseReports:records};}
+function save(name,data,mime){let blob=new Blob([data],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function csvVal(x){if(x===null||x===undefined||!n(x)&&typeof x==='number')return '';const s=String(x);return /[,"\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;}
+function exportCSV(){if(!rows.length||phase)return;const common=['sessionId','mode','phase','phaseId','calibrationId','frame','mediaMs','presentedFrames','perfMs','epochMs','phaseMs','handMs','poseMs','handCount','poseCount','selectedPose','poseCandidate','poseSelectionReason','poseTrackingMode','poseAmbiguous','poseMatchDistance','poseMatchedHands','handErrorCount','poseErrorCount','calStep','calNominalAngle','calSegment','calSegmentMs','staticStep','staticNominalAngle','staticDirection','staticSegment','staticSegmentMs','target','moverIndex','mX','mY'],armKeys=['x','y','w','handIndex','label','angle','rawAngle','visibility','landmarkVisibility','poseWristMatchDistance','poseIdentityAccepted','poseQuality','poseDistanceFlag','A','B','C','widthProxy','aOutsideCalibration'];const head=[...common,...R.flatMap(role=>armKeys.map(k=>role+'_'+k))];const csv=[head.join(','),...rows.map(f=>[...common.map(k=>f[k]),...R.flatMap(role=>armKeys.map(k=>f[role][k]))].map(csvVal).join(','))];save(sessionId+'-signals.csv',csv.join('\n'),'text/csv');}
+function exportJSON(){if(!rows.length||phase)return;save(sessionId+'-validation.json',JSON.stringify({metadata:sessionMeta(),frames:rows}),'application/json');}
+$('cameraStart').onclick=enable;$('cameraStop').onclick=()=>shutdown();$('calibrate').onclick=()=>beginPhase('calibration',CAL_MS/1000);$('grip').onclick=()=>beginPhase('grip',5);$('staticStart').onclick=()=>beginPhase('static',STATIC_MS/1000);$('record').onclick=()=>beginPhase('record',30);$('abort').onclick=()=>endPhase(false);$('sync').onclick=syncEvent;$('csv').onclick=exportCSV;$('json').onclick=exportJSON;$('reset').onclick=newSession;$('mode').onchange=()=>{gripPassed=false;v1.calib.M=null;updateControls();};
+$('referenceTrial').onchange=renderReference;$('referenceSource').onchange=()=>{const ref=currentReference();if(ref){ref.source=$('referenceSource').value;referenceStatus();}};$('referenceNotes').oninput=()=>{const ref=currentReference();if(ref)ref.notes=$('referenceNotes').value;};
+window.addEventListener('pagehide',()=>{if(video)shutdown(false);});
+resetV1();updateControls();renderTrace(0);
+</script></body></html>
