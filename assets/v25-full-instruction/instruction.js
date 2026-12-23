@@ -26,16 +26,6 @@ const AXIS_RULES={horizontal:'Left:vertical',vertical:'Right:horizontal'};
 const MOVEMENT_LIST=['Left:up','Left:down','Right:right','Right:left'];
 const MAX_ATTEMPTS=3;
 const TITLES={constraints:'Learn which directions each hand can move',axes:'Learn which cursor axis each hand controls',directions:"Learn how each hand movement changes the cursor's direction"};
-// Concise on-screen rules; the original full narration and cue timing stay unchanged.
-const BASE_VISUAL_CAPTIONS={
-  constraints:['Learn which directions each hand can move','Left hand: up/down only','Right hand: left/right only'],
-  axes:['Learn which cursor axis each hand controls','Left hand up/down → cursor left/right','Right hand left/right → cursor up/down']
-};
-const directionCaptions=rules=>["Learn how each hand movement changes the cursor's direction",
-  ...MOVEMENT_LIST.map(movement=>{
-    const [hand,direction]=movement.split(':');
-    return `${hand} hand ${direction} → cursor ${rules[movement]}`;
-  })];
 const SIZE=300, CENTER=150, SPAN=96;
 // Render vector-style diagrams at a high backing resolution, not as scaled screenshots.
 const RESOLUTION=Math.min(4,Math.max(3,globalThis.devicePixelRatio||1));
@@ -72,7 +62,7 @@ export function makeFinalQuestions(mapping='v25'){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=10',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=13',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
@@ -166,7 +156,6 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
   ensureStyle();
   const mappingId=RULE_SETS[mapping]?mapping:'v25';
   const rules=mappingRules(mappingId),inverse=inverseRules(rules);
-  const visualCaptions={...BASE_VISUAL_CAPTIONS,directions:directionCaptions(rules)};
   const existing=document.getElementById('fi-v25-overlay');existing?.remove();
   const overlay=el('div');overlay.id='fi-v25-overlay';overlay.setAttribute('role','main');
   const panel=el('section','fi-panel');overlay.append(panel);document.body.append(overlay);
@@ -198,7 +187,7 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
     const view={lesson:key,review,startedAt:new Date().toISOString(),playbacks:[],replayCount:0,completed:false,silentLoopMs:0,silentLoops:0};
     data.lessonViews.push(view);
     let art=null;
-    if(key!=='intro'){art=simpleHandScene(key!=='constraints',key==='axes');panel.append(art.grid)}
+    if(key!=='intro'){art=simpleHandScene(key!=='constraints',key==='axes'||key==='directions');panel.append(art.grid)}
     const captions=el('div','fi-caption-area'+(key==='intro'?' fi-intro-copy':''));
     const lines=key==='intro'?lesson.cues.map(c=>el('p','fi-hidden',c.text)):[];
     if(key==='intro'){captions.append(...lines);captions.setAttribute('aria-live','off');panel.append(captions);}
@@ -236,7 +225,8 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
       const c=lesson.cues[active],dur=c.end-c.start;
       if(art){
         const visible=done||t>=lesson.cues[0].speechStart;
-        const caption=visible?visualCaptions[key][active]:TITLES[key];
+        // Keep every displayed teaching sentence identical to the narration.
+        const caption=visible?lesson.cues[active].text:TITLES[key];
         if(heading.textContent!==caption)heading.textContent=caption;
       }
       const elapsed=Math.max(0,Math.min(dur,t-c.start));
@@ -419,7 +409,7 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
       scoreGate('constraints',answers,'constraints',constraintsCheck);
     },true);
   }
-  function startConstraintsCheck(){quizIntro('Let’s check what you learned.',constraintsCheck)}
+  function startConstraintsCheck(){quizIntro('Let’s check your understanding!',constraintsCheck)}
   function axisChoice(q,onAnswer,index,total){
     reset();title('Click the hand movement that controls the highlighted cursor axis.');
     const g=scene(false,true),t0=time(),changes=[];let selected=null;
@@ -442,10 +432,11 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
       axisChoice(qs[index],a=>{answers.push(logAnswer('axes',a));ask()},index,qs.length);
     }ask();
   }
-  function startAxesCheck(){quizIntro('Let’s check what you learned.',axesCheck)}
+  function startAxesCheck(){quizIntro('Let’s check your understanding!',axesCheck)}
   function inverseChoice(q,onAnswer,index,total){
     reset();title('Click the correct hand movement to move the cursor to the gem.');
-    const g=scene(),t0=time(),changes=[];let selected=null;const all=[];
+    const g=scene(false,true),t0=time(),changes=[];let selected=null;const all=[];
+    const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Gem at '+q.target+' target');drawTask(task.c,{target:q.target});g.append(task.box);
     for(const hand of HANDS){
       const box=el('div','fi-card');panelTitle(box,hand.toUpperCase()+' HAND');
       const grid=el('div','fi-choice-grid');
@@ -456,13 +447,13 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
         b.setAttribute('aria-label',hand+' hand '+d);setPressed(b,false);all.push({b,key});grid.append(b);
       }box.append(grid);g.append(box)
     }
-    const task=taskCard();task.map.setAttribute('role','img');task.map.setAttribute('aria-label','Gem at '+q.target+' target');drawTask(task.c,{target:q.target});g.append(task.box);panel.append(g);playPrompt('inverse');
+    panel.append(g);playPrompt('inverse');
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function forwardChoice(q,onAnswer,index,total){
     reset();title('Click the direction the cursor will move.');
-    const [moving,d]=q.movement.split(':'),l=handCard('Left'),r=handCard('Right'),task=taskCard(),g=scene(),changes=[];
-    g.setAttribute('aria-label',moving+' hand moving '+d);task.map.setAttribute('role','group');task.map.setAttribute('aria-label','Select cursor outcome');g.append(l.box,r.box,task.box);panel.append(g);drawTask(task.c,{forward:true});
+    const [moving,d]=q.movement.split(':'),l=handCard('Left'),r=handCard('Right'),task=taskCard(),g=scene(false,true),changes=[];
+    g.setAttribute('aria-label',moving+' hand moving '+d);task.map.setAttribute('role','group');task.map.setAttribute('aria-label','Select cursor outcome');g.append(task.box,l.box,r.box);panel.append(g);drawTask(task.c,{forward:true});
     const t0=time();let selected=null;const all=[];
     for(const target of DIRECTIONS){
       const b=button('',()=>{selected=target;changes.push({value:target,rtMs:ms(time()-t0)});all.forEach(o=>setPressed(o.b,o.key===target));confirm.disabled=false},'fi-target-choice');
