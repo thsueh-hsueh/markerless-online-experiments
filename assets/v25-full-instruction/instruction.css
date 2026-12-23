@@ -38,6 +38,9 @@
 #fi-v25-overlay .fi-target-choice {position:absolute;transform:translate(-50%,-50%);width:20%;height:20%;min-height:0;min-width:0;border:2px solid transparent;background:transparent;padding:0;border-radius:50%}
 #fi-v25-overlay .fi-target-choice:enabled:hover {background:rgba(244,211,138,.13);border-color:#a3b2c4}
 #fi-v25-overlay .fi-target-choice[aria-pressed="true"] {background:rgba(244,211,138,.12);border:3px solid var(--fi-gold);box-shadow:0 0 0 2px #e9c57935}
+#fi-v25-overlay .fi-ready-task .fi-task-map {width:min(100%,340px);max-width:340px}
+#fi-v25-overlay .fi-ready-copy {display:flex;flex-direction:column;align-items:center;gap:8px}
+#fi-v25-overlay .fi-ready-copy .fi-question {font:650 clamp(18px,2.1vw,24px)/1.35 system-ui,sans-serif}
 #fi-v25-overlay .fi-caption-area {min-height:clamp(80px,13vh,120px); display:flex; flex-direction:column; gap:5px; align-items:center; justify-content:center}
 #fi-v25-overlay .fi-caption-area p {font:550 clamp(16px,1.7vw,21px)/1.35 system-ui,sans-serif;color:var(--fi-muted);margin:0;max-width:1020px}
 #fi-v25-overlay .fi-caption-area p.fi-current {font-weight:700;color:var(--fi-gold)}

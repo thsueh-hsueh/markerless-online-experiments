@@ -155,6 +155,6 @@ export default {
     "axes": {"file":"prompt-axes-v8.mp3","duration":3.864},
     "final": {"file":"prompt-final-v8.mp3","duration":2.208},
     "inverse": {"file":"prompt-inverse-v8.mp3","duration":3.936},
-    "forward": {"file":"prompt-forward-v8.mp3","duration":1.992}
+    "forward": {"file":"prompt-forward-v14.mp3","duration":3.048}
   }
 };

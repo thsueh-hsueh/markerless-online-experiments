@@ -1,7 +1,7 @@
 /* Hard-mapping Full Instruction teaching and explicit-knowledge assessment.
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
-import narration from './narration.js?v=12';
+import narration from './narration.js?v=14';
 import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=6';
 
 const ASSET = new URL('./',import.meta.url);
@@ -62,7 +62,7 @@ export function makeFinalQuestions(mapping='v25'){
 }
 function ensureStyle(){
   if(document.querySelector('link[data-fi-v25-style]'))return;
-  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=13',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
+  const l=el('link'); l.rel='stylesheet';l.href=new URL('instruction.css?v=14',ASSET).href;l.dataset.fiV25Style='1';document.head.append(l);
 }
 function cnv(cls=''){
   const c=el('canvas',cls);c.width=Math.round(SIZE*RESOLUTION);c.height=c.width;c.setAttribute('aria-hidden','true');return c;
@@ -105,6 +105,27 @@ function drawTask(c,{axis=null,target=null,offset=0,forward=false,emphasis=false
   if(emphasis){
     ctx.save();ctx.translate(x,y);ctx.scale(1.45,1.45);drawTreasureCompassCursor(ctx,0,0);ctx.restore();
   }else drawTreasureCompassCursor(ctx,x,y);
+}
+// Reuse the earlier V25 mapping-goal visual language on the Ready screen:
+// four differently colored gems surround HOME and take turns lighting up.
+function drawReadyTask(c,elapsedMs=0){
+  const ctx=ctxFor(c),radius=SPAN;
+  const order=['up','right','down','left'];
+  const active=Math.floor(Math.max(0,elapsedMs)/720)%order.length;
+  ctx.save();ctx.strokeStyle='rgba(147,181,216,.21)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(CENTER,CENTER,radius,0,Math.PI*2);ctx.stroke();
+  for(let i=0;i<order.length;i++){
+    const v=DIR[order[i]],x=CENTER+v.x*radius,y=CENTER+v.y*radius,isActive=i===active;
+    ctx.save();ctx.globalAlpha=isActive?1:.58;
+    if(isActive){
+      const glow=ctx.createRadialGradient(x,y,2,x,y,38);
+      glow.addColorStop(0,'rgba(202,236,255,.34)');glow.addColorStop(1,'rgba(202,236,255,0)');
+      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,38,0,Math.PI*2);ctx.fill();
+    }
+    const pulse=isActive?1.15+.04*Math.sin(elapsedMs/120):1;
+    drawGem(ctx,x,y,20*pulse,i,elapsedMs+i*130);ctx.restore();
+  }
+  drawTreasureCompassCursor(ctx,CENTER,CENTER);ctx.restore();
 }
 function panelTitle(card,label){card.append(el('div','fi-card-title',label))}
 function handCard(hand,cls='fi-hand-demo'){
@@ -451,14 +472,14 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
     const confirm=primary('Confirm',()=>onAnswer(questionRecord(q,selected,t0,changes)),true);
   }
   function forwardChoice(q,onAnswer,index,total){
-    reset();title('Click the direction the cursor will move.');
+    reset();title('Click one gem to show where the cursor will move.');
     const [moving,d]=q.movement.split(':'),l=handCard('Left'),r=handCard('Right'),task=taskCard(),g=scene(false,true),changes=[];
-    g.setAttribute('aria-label',moving+' hand moving '+d);task.map.setAttribute('role','group');task.map.setAttribute('aria-label','Select cursor outcome');g.append(task.box,l.box,r.box);panel.append(g);drawTask(task.c,{forward:true});
+    g.setAttribute('aria-label',moving+' hand moving '+d);task.map.setAttribute('role','group');task.map.setAttribute('aria-label','Select one gem to show where the cursor will move');g.append(task.box,l.box,r.box);panel.append(g);drawTask(task.c,{forward:true});
     const t0=time();let selected=null;const all=[];
     for(const target of DIRECTIONS){
       const b=button('',()=>{selected=target;changes.push({value:target,rtMs:ms(time()-t0)});all.forEach(o=>setPressed(o.b,o.key===target));confirm.disabled=false},'fi-target-choice');
       b.style.left=(100*(CENTER+DIR[target].x*SPAN)/SIZE)+'%';b.style.top=(100*(CENTER+DIR[target].y*SPAN)/SIZE)+'%';
-      b.setAttribute('aria-label','Cursor '+target+' target');setPressed(b,false);all.push({b,key:target});task.map.append(b)
+      b.setAttribute('aria-label',target+' gem');setPressed(b,false);all.push({b,key:target});task.map.append(b)
     }
     const animate=()=>{const duration=2.4,elapsed=Math.min(duration,(time()-t0)/1000),p=outwardProgress(elapsed,duration);
       drawHand(l.c,'Left',moving==='Left'?{direction:d,offset:SPAN*.72*p}:{active:false});
@@ -494,9 +515,12 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
   function startPostCheck(){quizIntro('One final check',postCheck,{post:true})}
   function ready(){
     reset();title('Ready to collect the gems?');
-    const task=taskCard();task.box.style.maxWidth='350px';task.box.style.width='100%';task.box.style.alignSelf='center';drawTask(task.c,{target:'up'});panel.append(task.box);
-    panel.append(el('p','fi-question','Use the movement rules you have learned to move the cursor toward each gem.'));
-    panel.append(el('p','fi-sub','Make one outward movement toward each gem.'));
+    const task=taskCard();task.box.classList.add('fi-ready-task');task.box.style.maxWidth='420px';task.box.style.width='100%';task.box.style.alignSelf='center';panel.append(task.box);
+    const started=time();
+    const animate=()=>{drawReadyTask(task.c,time()-started);raf=requestAnimationFrame(animate)};animate();
+    const copy=el('div','fi-ready-copy');
+    copy.append(el('p','fi-question','Use the movement rules you have learned to move the cursor toward each gem.'));
+    copy.append(el('p','fi-question','Make one outward movement toward each gem.'));panel.append(copy);
     primary('Start',()=>finish(true))
   }
   if(narration[stage])lesson(stage,finish);else if(stage==='constraints-check')startConstraintsCheck();else if(stage==='axes-check')startAxesCheck();else if(stage==='final-check')startFinalCheck();else if(stage==='post-check')startPostCheck();else if(stage==='ready')ready();else throw Error('Unknown instruction stage '+stage);

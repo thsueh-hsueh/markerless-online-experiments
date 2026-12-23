@@ -2,7 +2,7 @@
  * It changes only the instruction/knowledge screens around an existing,
  * calibrated 280-reach motor experiment. Mapping-specific rules are supplied
  * to the shared UI so V25 and V28 never borrow one another's answer key. */
-import {mountInstruction} from '../assets/v25-full-instruction/instruction.js?v=13';
+import {mountInstruction} from '../assets/v25-full-instruction/instruction.js?v=14';
 
 export function createHardFullInstructionExperiment(base,{
   mapping,

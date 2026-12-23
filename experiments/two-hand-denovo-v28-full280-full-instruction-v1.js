@@ -1,6 +1,6 @@
 /* V28 Hard / Full Instruction V1 participant build. */
 import base from './two-hand-denovo-v28-full280-axis-practice-v2.js?v=2c831092';
-import {createHardFullInstructionExperiment} from './hard-full-instruction-wrapper-v2.js?v=13';
+import {createHardFullInstructionExperiment} from './hard-full-instruction-wrapper-v2.js?v=14';
 
 const {experiment,makeTrials}=createHardFullInstructionExperiment(base,{
   mapping:'v28',id:'two-hand-denovo-v28-full280-full-instruction-v1',
