@@ -2,7 +2,7 @@
  * It changes only the instruction/knowledge screens around an existing,
  * calibrated 280-reach motor experiment. Mapping-specific rules are supplied
  * to the shared UI so V25 and V28 never borrow one another's answer key. */
-import {mountInstruction} from '../assets/v25-full-instruction/instruction.js?v=10';
+import {mountInstruction} from '../assets/v25-full-instruction/instruction.js?v=11';
 
 export function createHardFullInstructionExperiment(base,{
   mapping,
@@ -29,7 +29,7 @@ export function createHardFullInstructionExperiment(base,{
       if(trial.id==='v25_mapping_rules_bridge'){
         trials.push(full('intro'),full('constraints'),full('constraints-check'));
       }else if(trial.id==='v25_mapping_hands_intro'){
-        // Replaced by Layer 1 narration and its two-item comprehension check.
+        // Replaced by narrated hand constraints and a two-item comprehension check.
       }else if(trial.id==='v25_mapping_discovery_intro'){
         // Keep the original physical-axis practice, then teach the complete
         // cursor mapping before any de-novo learning reach.

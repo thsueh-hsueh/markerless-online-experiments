@@ -1,7 +1,7 @@
 /* Hard-mapping Full Instruction teaching and explicit-knowledge assessment.
  * Pure visual selection: the new controller never performs a tracked reach.
  * Fixed narration, no repeated audio loop, no item-level deadline. */
-import narration from './narration.js?v=10';
+import narration from './narration.js?v=11';
 import {drawOpenSourcePalm,drawTreasureCompassCursor,drawGem} from './task-art.js?v=6';
 
 const ASSET = new URL('./',import.meta.url);
@@ -25,13 +25,13 @@ const PHYSICAL={Left:'vertical',Right:'horizontal'};
 const AXIS_RULES={horizontal:'Left:vertical',vertical:'Right:horizontal'};
 const MOVEMENT_LIST=['Left:up','Left:down','Right:right','Right:left'];
 const MAX_ATTEMPTS=3;
-const TITLES={constraints:'Layer 1: Learn which directions each hand can move',axes:'Layer 2: Learn which cursor axis each hand controls',directions:"Layer 3: Learn how each hand movement changes the cursor's direction"};
+const TITLES={constraints:'Learn which directions each hand can move',axes:'Learn which cursor axis each hand controls',directions:"Learn how each hand movement changes the cursor's direction"};
 // Concise on-screen rules; the original full narration and cue timing stay unchanged.
 const BASE_VISUAL_CAPTIONS={
-  constraints:['Layer 1: Learn which directions each hand can move','Left hand: up/down only','Right hand: left/right only'],
-  axes:['Layer 2: Learn which cursor axis each hand controls','Left hand up/down → cursor left/right','Right hand left/right → cursor up/down']
+  constraints:['Learn which directions each hand can move','Left hand: up/down only','Right hand: left/right only'],
+  axes:['Learn which cursor axis each hand controls','Left hand up/down → cursor left/right','Right hand left/right → cursor up/down']
 };
-const directionCaptions=rules=>["Layer 3: Learn how each hand movement changes the cursor's direction",
+const directionCaptions=rules=>["Learn how each hand movement changes the cursor's direction",
   ...MOVEMENT_LIST.map(movement=>{
     const [hand,direction]=movement.split(':');
     return `${hand} hand ${direction} → cursor ${rules[movement]}`;
@@ -401,9 +401,7 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
   }
   function quizIntro(heading,begin,{post=false}={}){
     reset();title(heading);
-    panel.append(el('p','fi-question',post
-      ?'Please answer each question based on what you remember.'
-      :'You must answer all questions correctly to continue. You have up to three attempts.'));
+    if(post)panel.append(el('p','fi-question','Please answer each question based on what you remember.'));
     playPrompt('final');primary('Begin',begin);
   }
   function constraintsCheck(){
@@ -421,7 +419,7 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
       scoreGate('constraints',answers,'constraints',constraintsCheck);
     },true);
   }
-  function startConstraintsCheck(){quizIntro('Let’s check Layer 1.',constraintsCheck)}
+  function startConstraintsCheck(){quizIntro('Let’s check what you learned.',constraintsCheck)}
   function axisChoice(q,onAnswer,index,total){
     reset();title('Click the hand movement that controls the highlighted cursor axis.');
     const g=scene(false,true),t0=time(),changes=[];let selected=null;
@@ -444,7 +442,7 @@ export function mountInstruction(stage,{preview=false,mapping='v25',onFinish=()=
       axisChoice(qs[index],a=>{answers.push(logAnswer('axes',a));ask()},index,qs.length);
     }ask();
   }
-  function startAxesCheck(){quizIntro('Let’s check Layer 2.',axesCheck)}
+  function startAxesCheck(){quizIntro('Let’s check what you learned.',axesCheck)}
   function inverseChoice(q,onAnswer,index,total){
     reset();title('Click the correct hand movement to move the cursor to the gem.');
     const g=scene(),t0=time(),changes=[];let selected=null;const all=[];

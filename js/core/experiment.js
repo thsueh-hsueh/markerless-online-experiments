@@ -89,7 +89,7 @@ export async function main() {
   let exp;
   try {
     const scriptVersion = name.includes("full-instruction")
-      ? "fi10"
+      ? "fi11"
       : name === "two-hand-denovo-axis-constrained-v12" ? "5188" : "5187";
     exp = (await import(`../../experiments/${name}.js?v=${scriptVersion}`)).default;
   } catch (err) {
