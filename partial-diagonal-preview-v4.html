@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Diagonal transfer • Partial instruction</title>
+<style>body{background:#071225;margin:0}</style><link rel="stylesheet" href="./assets/v25-full-instruction/instruction.css?v=15" data-fi-v25-style="1"><body>
+<script type="module">
+import {mount} from './experiments/partial-diagonal-v2.js';
+import {composition} from './experiments/partial-diagonal-v4.js';
+const q=new URLSearchParams(location.search);
+const stages=q.has('all')?['baseline-right','baseline-left','constraints','ready','cardinal-probe','composition','diagonal-probe']:q.has('probe')?['diagonal-probe']:q.has('cardinal')?['cardinal-probe','composition','diagonal-probe']:['composition','diagonal-probe'];
+let i=0;
+function next(){
+ if(i<stages.length){const stage=stages[i++],m=q.get('mapping')==='v28'?'v28':'v25';if(stage==='composition')composition(m,next);else mount(stage,m,next)}
+ else {document.body.innerHTML='<main id="fi-v25-overlay"><section class="fi-panel"><h1>Preview complete</h1><div class="fi-controls"><button class="fi-primary">Replay</button></div></section></main>';document.querySelector('button').onclick=()=>location.reload()}
+}
+next();
+</script></body></html>
