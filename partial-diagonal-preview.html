@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Diagonal instruction preview</title>
+<style>body{background:#071225;margin:0}</style><link rel="stylesheet" href="./assets/v25-full-instruction/instruction.css?v=15" data-fi-v25-style="1"><body>
+<script type="module">
+import {mountPartial} from './experiments/partial-diagonal-v1.js';
+const q=new URLSearchParams(location.search);
+const stages=q.has('all')?['baseline-right','baseline-left','constraints','ready','diagonal','post-check']:['diagonal'];
+let i=0;
+function next(){
+ if(i<stages.length)mountPartial(stages[i++],q.get('mapping')==='v28'?'v28':'v25',next);
+ else {document.body.innerHTML='<main id="fi-v25-overlay"><section class="fi-panel"><h1>Preview complete</h1><div class="fi-controls"><button class="fi-primary">Replay</button></div></section></main>';document.querySelector('button').onclick=()=>location.reload()}
+}
+next();
+</script></body></html>
