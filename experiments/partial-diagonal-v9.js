@@ -21,6 +21,12 @@ export function mount9(stage,mapping,done){
  if(stage==='composition')return composition(mapping,end);
  if(stage==='cardinal-probe')return cardinal(mapping,end);
  const ui=visual(stage,mapping,end);
+ // Legacy <main> lessons inherit the motor stage width. Keep the fixed
+ // backdrop edge to edge without resizing the centered content panel.
+ const overlay=document.getElementById('fi-v25-overlay');
+ if(overlay?.tagName==='MAIN'){
+   overlay.style.cssText+=';inset:0!important;width:auto!important;max-width:none!important;margin:0!important;height:auto!important;max-height:none!important;border-radius:0!important;';
+ }
  const prompt={'baseline-left':'left','baseline-right':'right',ready:'ready','diagonal-probe':'probe'}[stage];
  if(prompt)say(prompt);
  return {...ui,dispose(){silence();ui.dispose()}};
@@ -36,7 +42,7 @@ export function composition(mapping,done,timingPreview=false){
  const data={stage:'composition',mapping,completed:false,passed:null,replayCount:0,answerLog:[],quizRounds:[],lessonViews:[]};
  let raf=0,attempt=0;
  function el(p,tag,cls='',text=''){const n=document.createElement(tag);n.className=cls;n.textContent=text;p.append(n);return n}
- const root=el(document.body,'main');root.id='fi-v25-overlay';
+ const root=el(document.body,'div');root.id='fi-v25-overlay';root.setAttribute('role','main');
  const panel=el(root,'section','fi-panel');
  function reset(title){silence();cancelAnimationFrame(raf);panel.replaceChildren();el(panel,'h1','',title)}
  function btn(p,label,click,cls=''){const b=el(p,'button',cls,label);b.type='button';b.onclick=click;return b}
@@ -196,9 +202,8 @@ export function build(base,mapping){
   }},
   onTrialStart(t,ctx){
    if(t.kind!=='partial_lesson'){
-    const state=base.onTrialStart(t,ctx);
-    if(t.kind==='v25_axis_practice')say('practice'+t.hand);
-    return state;
+    // V6 owns the practice clip and stops it when the physical trial ends.
+    return base.onTrialStart(t,ctx);
    }
    const badge=document.getElementById('v22-study-percent');if(badge)badge.style.display='none';
    const state={finished:false};state.ui=mount9(t.instructionStage,mapping,()=>state.finished=true);return state;
