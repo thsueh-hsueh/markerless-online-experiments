@@ -1,6 +1,6 @@
 /* MEDIUM RULE SWITCH V1 — V29 (right-hand reversal) → V26 (both hands reversed).
    Independent 360-reach study; existing V29/V26 experiment files unchanged.
-   The switch is announced before and at the transition, without explaining its nature. */
+   The switch is announced only at the transition, without explaining its nature. */
 /* V29 — single_axis_flip_right; derived from V27 full280 (V25 ancestor blob b0bfa908d1d203f55792b2daaa2971814d261efe).
    Identical participant instructions and 280-reach cardinal-only protocol. Internal v25 stage IDs and
    field names intentionally retained for export compatibility. Only active mapping, quiz
@@ -3077,7 +3077,9 @@ function stopBimanualInstructionAnimations() {
   bimanualInstructionRafs.clear();
 }
 
+let ruleSwitchCleanup=null;
 function removeBimanualOverlay() {
+  if(ruleSwitchCleanup){const cleanup=ruleSwitchCleanup;ruleSwitchCleanup=null;cleanup();}
   stopBimanualInstructionAnimations();
   document.getElementById('bim-instruction-overlay')?.remove();
 }
@@ -8078,10 +8080,6 @@ function v14MakeTrials(){
     scene:'practice',showCamera:false,durationSec:300,countdownSec:0,prompt:''});
   trials.push({id:'v25_axis_practice_right',kind:'v25_axis_practice',hand:'Right',
     scene:'practice',showCamera:false,durationSec:300,countdownSec:0,prompt:''});
-  trials.push(intro('rule_switch_advance_notice','One more thing',[
-    'The cursor controls will change once later in the task.',
-    "We'll let you know when that happens."
-  ]));
   // Task instruction appears only after the physical constraints are understood.
   trials.push({...intro('v25_mapping_discovery_intro','',[
     'You have learned how to move each hand.',
@@ -8108,7 +8106,7 @@ function v14MakeTrials(){
     throw new Error('Cardinal exposure balance error (full protocol)');
   // No mapping hint or additional probe at the switch boundary.
   trials.push({...intro('rule_switch_notice','The cursor controls have changed.',[
-    'Continue collecting the gems using the new controls.'
+    'Start collecting the gems using the new controls.'
   ]),ruleSwitchStage:'post',ruleSwitchAnnouncement:true});
   const switchSequence=v14Rounds(cards,V14_CONFIG.switchPerTarget);
   const after=v14Motor('v25_cardinal_switch','denovo',switchSequence,'cardinal_learning','visible',offset);
@@ -9473,8 +9471,123 @@ function v21RecordCheckAttempt(trial,state,ui){
   return passed;
 }
 
+
+/* Neutral, surprise rule-switch transition. All four gems shake together;
+   there is no hand movement, displaced cursor, or cue identifying a changed target. */
+function mountRuleSwitchNotice(state,onDone=()=>{},withVoice=true) {
+  ensureBimanualStyles();
+  removeBimanualOverlay();
+  const overlay=document.createElement('div');
+  overlay.id='bim-instruction-overlay';
+  overlay.className='rs-transition';
+  const css=document.createElement('style');
+  css.textContent=`
+  #bim-instruction-overlay.rs-transition {
+    padding:0!important;background:radial-gradient(ellipse at 50% 38%,#192d4a 0%,#101e34 53%,#081321 100%)!important;
+    color:#f4f7ff;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  }
+  .rs-transition .rs-panel{width:min(94vw,860px);height:min(91dvh,720px);display:grid;
+    grid-template-rows:minmax(60px,auto) minmax(0,1fr) minmax(55px,auto) 56px;
+    gap:clamp(7px,1.8vh,18px);align-items:center;justify-items:center;text-align:center;padding:clamp(10px,3vmin,30px);box-sizing:border-box}
+  .rs-transition .rs-heading{font:750 clamp(24px,4.1vmin,44px)/1.18 system-ui,sans-serif;margin:0!important;
+    letter-spacing:-.02em;text-wrap:balance;transition:opacity .22s;max-width:100%;align-self:end}
+  .rs-transition .rs-canvas{display:block;width:100%;height:100%;min-height:0;max-height:500px;object-fit:contain}
+  .rs-transition .rs-caption{color:#f4d38a;font:700 clamp(18px,2.65vmin,27px)/1.32 system-ui,sans-serif;
+    margin:0;max-width:700px;text-wrap:balance;transition:opacity .22s}
+  .rs-transition .rs-start{border:0;border-radius:12px;background:#f4d38a;color:#111b2b;
+    font:750 clamp(18px,2.35vmin,23px)/1.2 system-ui,sans-serif;width:min(440px,78vw);height:52px;cursor:pointer;
+    transition:opacity .2s}
+  .rs-transition .rs-start[disabled]{opacity:0;pointer-events:none}
+  .rs-transition .rs-start:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  @media(max-height:460px){.rs-transition .rs-panel{grid-template-rows:minmax(38px,auto) minmax(0,1fr) minmax(35px,auto) 44px;gap:3px;padding:6px}.rs-transition .rs-start{height:40px}}
+  `;
+  overlay.append(css);
+  const panel=document.createElement('section');panel.className='rs-panel';overlay.append(panel);
+  const heading=document.createElement('h1');heading.className='rs-heading';heading.textContent='Something happened!';panel.append(heading);
+  const canvas=document.createElement('canvas');canvas.className='rs-canvas';canvas.setAttribute('aria-label','Four gems shaking together');panel.append(canvas);
+  const caption=document.createElement('p');caption.className='rs-caption';caption.textContent='Start collecting the gems using the new controls.';caption.style.opacity='0';panel.append(caption);
+  const button=document.createElement('button');button.type='button';button.className='rs-start';button.textContent='Start';button.disabled=true;panel.append(button);
+  document.body.append(overlay);
+  const started=performance.now(),reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const timerIds=new Set();let alive=true,phase=0,utterance=null;
+  const synth=withVoice&&typeof window!=='undefined'?window.speechSynthesis:null;
+  const later=(fn,ms)=>{const id=setTimeout(()=>{timerIds.delete(id);if(alive)fn()},ms);timerIds.add(id);return id;};
+  const clear=id=>{clearTimeout(id);timerIds.delete(id)};
+  state.ruleSwitchVoiceMode='visual';
+  state.ruleSwitchRevealEvents=[];
+  const cleanup=()=>{
+    alive=false;for(const id of timerIds)clearTimeout(id);timerIds.clear();
+    if(utterance&&synth){utterance.onstart=null;utterance.onend=null;utterance.onerror=null;try{synth.cancel()}catch{}}
+    utterance=null;
+  };
+  ruleSwitchCleanup=cleanup;
+  const reveal=(name)=>state.ruleSwitchRevealEvents.push({stage:name,tMs:Math.round(performance.now()-started)});
+  function sayLine(line,minMs,next){
+    let completed=false,startedVoice=false;const lineStarted=performance.now();
+    function finish(){if(completed||!alive)return;completed=true;clear(fallback);clear(watchdog);
+      later(next,Math.max(0,minMs-(performance.now()-lineStarted)))}
+    let fallback=later(()=>{if(!startedVoice){if(utterance&&synth){utterance.onend=null;utterance.onerror=null;try{synth.cancel()}catch{};utterance=null;}finish()}},1100);
+    let watchdog=later(()=>{if(utterance&&synth){utterance.onend=null;utterance.onerror=null;try{synth.cancel()}catch{};utterance=null;}finish()},Math.max(7500,minMs+3500));
+    if(!synth||typeof SpeechSynthesisUtterance==='undefined'){finish();return}
+    try{
+      synth.cancel();
+      utterance=new SpeechSynthesisUtterance(line);
+      const voices=synth.getVoices().filter(v=>/^en[-_]US/i.test(v.lang));
+      const voice=voices.find(v=>/Samantha|Jenny|Aria|Ava|Google US English|Zira/i.test(v.name))||voices.find(v=>v.localService)||voices[0];
+      if(voice)utterance.voice=voice;
+      utterance.lang='en-US';utterance.rate=.96;utterance.pitch=1.08;utterance.volume=.85;
+      const clip=utterance;
+      clip.onstart=()=>{if(!alive||completed)return;startedVoice=true;state.ruleSwitchVoiceMode='browser_narration';clear(fallback)};
+      clip.onend=()=>{if(utterance===clip)utterance=null;finish()};
+      clip.onerror=()=>{if(utterance===clip)utterance=null;finish()};
+      synth.speak(clip);
+    }catch{finish()}
+  }
+  function paint(){
+    if(!alive||!canvas.isConnected)return;
+    const t=performance.now()-started;
+    const W=Math.max(2,canvas.clientWidth),H=Math.max(2,canvas.clientHeight),ratio=Math.min(3,Math.max(1,window.devicePixelRatio||1));
+    const bw=Math.round(W*ratio),bh=Math.round(H*ratio);
+    if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
+    const ctx=canvas.getContext('2d');
+    if(ctx){
+      ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,W,H);
+      const scale=Math.min(W,H),x=W/2,y=H/2,r=scale*.32,size=scale*.075;
+      const envelope=reduce?0:Math.max(0,1-t/1750);
+      ctx.strokeStyle='rgba(152,181,221,.30)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+      if(t<1750&&!reduce){
+        ctx.save();ctx.globalAlpha=.10*envelope;ctx.strokeStyle='#f4d38a';ctx.lineWidth=2.5;
+        for(let k=0;k<2;k++){ctx.beginPath();ctx.arc(x,y,r*(.55+.19*k+.17*(1-envelope)),0,Math.PI*2);ctx.stroke()}ctx.restore();
+      }
+      const dots=[[x,y-r],[x+r,y],[x,y+r],[x-r,y]];
+      dots.forEach(([gx,gy],i)=>{
+        const dx=envelope*scale*.022*Math.sin(t/42+i*1.5),dy=envelope*scale*.014*Math.cos(t/53+i*1.5);
+        drawGem(ctx,gx+dx,gy+dy,size,i,phase===0?t:1800);
+      });
+      drawTreasureCompassCursor(ctx,x,y);
+    }
+    if(t<1900||phase===0){const id=requestAnimationFrame(()=>{bimanualInstructionRafs.delete(id);paint()});bimanualInstructionRafs.add(id)}
+  }
+  reveal('surprise');paint();
+  sayLine('Something happened!',1600,()=>{
+    phase=1;heading.textContent='The cursor controls have changed.';reveal('rule_changed');
+    sayLine('The cursor controls have changed.',1700,()=>{
+      phase=2;caption.style.opacity='1';reveal('new_controls_prompt');
+      sayLine('Start collecting the gems using the new controls.',2200,()=>{
+        if(!alive)return;button.disabled=false;reveal('start_enabled');
+      });
+    });
+  });
+  button.addEventListener('click',()=>{
+    if(!alive||button.disabled)return;
+    state.ruleSwitchNoticeDurationMs=Math.round(performance.now()-started);
+    state.finished=true;removeBimanualOverlay();onDone();
+  });
+}
+
 function v20Overlay(trial,state,failure=false) {
   if(document.getElementById('bim-instruction-overlay'))return;
+  if(!failure&&trial.ruleSwitchAnnouncement){mountRuleSwitchNotice(state);return;}
   ensureBimanualStyles();v20Style();
   const overlay=document.createElement('div');overlay.id='bim-instruction-overlay';overlay.dataset.scene=trial.scene||'practice';
   if(failure)document.body.classList.add('v20-exit-overlay-active');
@@ -11488,7 +11601,7 @@ const experiment={
     const violations=(args.state.reaches||[]).filter(r=>r.offAxisViolation===true);
     const isFormalBreak=/^v20_break_[1-3]$/.test(args.trial.id||'');
     return axisFirestoreSafe({...base,skipRestAfter:args.trial.v20===true || base?.skipRestAfter===true || args.trial.skipRestAfter===true,protocolVersion:args.trial.v13Stage?'axis_constrained_v13_withheld':'axis_constrained_v12',scene:args.trial.scene??'setup',
-      ...(args.trial.ruleSwitchAnnouncement?{ruleSwitchAnnouncement:true,ruleSwitchStage:'post',announcementText:args.trial.title,acknowledged:args.state.finished===true}:{}),
+      ...(args.trial.ruleSwitchAnnouncement?{ruleSwitchAnnouncement:true,ruleSwitchStage:'post',announcementText:args.trial.title,acknowledged:args.state.finished===true,ruleSwitchNoticeDurationMs:args.state.ruleSwitchNoticeDurationMs??null,ruleSwitchRevealEvents:args.state.ruleSwitchRevealEvents??[],ruleSwitchVoiceMode:args.state.ruleSwitchVoiceMode??null}:{}),
       formalProtocol:args.trial.v14Study?'medium_rule_switch_v1_40_baseline_240_pre_80_post':
         (args.trial.v13Stage?(args.trial.v13DevFullNoDynamicQA===true?'developer_full_224_no_dynamic_qa':(args.trial.v13DevQuickMotorTest===true?'developer_balanced_probe_quick_qa':'four_stage_224_balanced_probes_v2')):(args.trial.modelDataCapture===true?'four_diagonal_160':null)),
       preparationTimeLimitMs:args.trial.v13Stage?null:(args.trial.modelDataCapture===true?V12_PREPARATION_MS:null),
@@ -11536,4 +11649,4 @@ const experiment={
 };
 export default experiment;
 
-export {v14MakeTrials, selectRuleSwitchStage, bimanualCursor, activeFinalKnowledgeQuestions, switchMetadata, V14_CONFIG};
+export {v14MakeTrials, selectRuleSwitchStage, bimanualCursor, activeFinalKnowledgeQuestions, switchMetadata, V14_CONFIG, mountRuleSwitchNotice};
