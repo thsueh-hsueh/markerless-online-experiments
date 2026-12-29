@@ -5,7 +5,7 @@ if (p.get('dev') !== '1' || !['v25','v28'].includes(mapping) ||
     [...p.keys()].some(k => /^(PROLIFIC_PID|STUDY_ID|SESSION_ID)$/i.test(k))) {
   throw new Error('Use a dedicated dev=1 walkthrough link without participant identifiers.');
 }
-const {default: base} = await import('./two-hand-denovo-'+mapping+'-partial320-diagonal-v9.js');
+const {default: base} = await import('./two-hand-denovo-'+mapping+'-partial320-diagonal-v9.js?voice=2');
 export function makeTrials() {
   let offset = 0;
   const trials = base.trials().map(t => {
@@ -24,3 +24,4 @@ export function makeTrials() {
   return trials;
 }
 export default {...base,id:mapping+'-diagonal-v9-walkthrough',allowOnlineDevMode:true,trials:makeTrials};
+
