@@ -196,9 +196,8 @@ export function build(base,mapping){
   }},
   onTrialStart(t,ctx){
    if(t.kind!=='partial_lesson'){
-    const state=base.onTrialStart(t,ctx);
-    if(t.kind==='v25_axis_practice')say('practice'+t.hand);
-    return state;
+    // V6 owns the practice clip and stops it when the physical trial ends.
+    return base.onTrialStart(t,ctx);
    }
    const badge=document.getElementById('v22-study-percent');if(badge)badge.style.display='none';
    const state={finished:false};state.ui=mount8(t.instructionStage,mapping,()=>state.finished=true);return state;
