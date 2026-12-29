@@ -13,6 +13,8 @@
    PILOT ONLY: validate webcam tracking, data uploads, timeouts and thresholds
    before running participants. Use &dev=1 only for local QA. */
 import { HAND } from "../js/core/tracker.js";
+import {mount9 as mountPartial9} from "./partial-diagonal-v9.js?voice=2";
+import SWITCH_VOICE from "../assets/medium-rule-switch-voice/voice-v1.js";
 
 if (typeof window !== "undefined") {
   window.__bimanualMediumRuleSwitchLoaded = true;
@@ -3075,6 +3077,42 @@ let bimanualInstructionRafs = new Set();
 function stopBimanualInstructionAnimations() {
   for (const id of bimanualInstructionRafs) cancelAnimationFrame(id);
   bimanualInstructionRafs.clear();
+}
+
+
+/* One active fixed recording. V9-owned lesson players have their own disposal
+   hooks; this player is used only outside them, and never uses system TTS. */
+let activeRecordedVoice=null;
+function stopRecordedVoice(){
+  const old=activeRecordedVoice;activeRecordedVoice=null;
+  if(old){try{old.pause();old.removeAttribute('src');old.load()}catch{}}
+}
+function playRecordedVoice(name,state={}){
+  stopRecordedVoice();
+  if(typeof Audio==='undefined'){state.recordedVoiceStatus='unavailable';return null}
+  const local=SWITCH_VOICE[name];
+  const url=local??new URL('../assets/partial-voice-v6/'+name+'.mp3',import.meta.url).href;
+  const clip=new Audio(url);activeRecordedVoice=clip;
+  clip.preload='auto';clip.volume=name.startsWith('practice') ? .85*Math.pow(10,-2/20) : .85;
+  clip.setAttribute('playsinline','');
+  state.recordedVoiceName=name;state.recordedVoiceStatus='pending';
+  const failed=()=>{if(activeRecordedVoice===clip){state.recordedVoiceStatus='unavailable'}};
+  clip.addEventListener('playing',()=>{if(activeRecordedVoice===clip)state.recordedVoiceStatus='played'});
+  clip.addEventListener('ended',()=>{if(activeRecordedVoice===clip)state.recordedVoiceStatus='completed'});
+  clip.addEventListener('error',failed,{once:true});
+  try{Promise.resolve(clip.play()).catch(failed)}catch{failed()}
+  return clip;
+}
+function recordedVoiceInfo(state){
+  return state?.recordedVoiceName?{recordedVoiceName:state.recordedVoiceName,
+    recordedVoiceStatus:state.recordedVoiceStatus??null,recordedVoiceStyle:'AI Voice Generator Clear'}:{};
+}
+function stageRecordedVoice(trial){
+  if(trial.kind==='continuous_calibration')return trial.hand==='Left'?'calLeft':'calRight';
+  if(trial.id==='v20_dynamic_intro')return 'calBoth';
+  if(trial.kind==='v25_axis_practice')return 'practice'+trial.hand;
+  if(trial.v25RestSec)return 'rest';
+  return null;
 }
 
 let ruleSwitchCleanup=null;
@@ -8045,6 +8083,8 @@ function v14Motor(id,mapping,seq,phase,feedback,offset,baselineHand=null){
 function v14MakeTrials(){
   const cards=['right','up','left','down'];
   const intro=(id,title,lines)=>v20Page(id,title,lines,null,'formal');
+  const lesson=(id,instructionStage)=>({id,kind:'partial_lesson',instructionStage,scene:'practice',
+    showCamera:false,countdownSec:0,durationSec:1800,prompt:'',skipRestAfter:true});
   const trials=[...v20Trials.filter(t=>t.kind==='continuous_calibration'||
     t.id==='v20_dynamic_intro'||t.id==='v20_dynamic_four')];
   let offset=0;
@@ -8056,24 +8096,19 @@ function v14MakeTrials(){
   if(V14_CONFIG.totalReaches!==2*V14_CONFIG.baselineEachHand+
       V14_CONFIG.cardinalBlocks*V14_CONFIG.cardinalPerBlock+V14_CONFIG.switchReaches)
     throw new Error('Rule switch schedule configuration mismatch');
-  // Separate the right-hand instruction slide from its existing animation.
-  trials.push(intro('v25_right_baseline_intro',"Let's practice with your right hand",[]));
-  trials.push({...intro('v25_right_baseline_demo','',[]),demo:'v18_baseline_right'});
+  // Use the latest Partial V9 baseline lesson and its fixed AI voice.
+  trials.push(lesson('v25_right_baseline_intro','baseline-right'));
   const rightBaseline=v14Motor('v25_baseline_right','baseline_right_veridical',
     v14Rounds(cards,baselineRounds),'baseline_right','visible',offset,'Right');
   trials.push(rightBaseline);
   offset+=rightBaseline.targetSequence.length;
-  trials.push(intro('v25_left_baseline_intro',"Let's practice with your left hand",[]));
-  trials.push({...intro('v25_left_baseline_demo','',[]),demo:'v18_baseline_left'});
+  trials.push(lesson('v25_left_baseline_intro','baseline-left'));
   const leftBaseline=v14Motor('v25_baseline_left','baseline_left_veridical',
     v14Rounds(cards,baselineRounds),'baseline_left','visible',offset,'Left');
   trials.push(leftBaseline);
   offset+=leftBaseline.targetSequence.length;
-  // Brief transition: do not preview the constraints or the cursor mapping here.
-  trials.push(intro('v25_mapping_rules_bridge',"Let's learn the new movement rules!",[]));
-  // Page 1: disclose PHYSICAL movement restrictions only. Left hand appears first.
-  trials.push({...intro('v25_mapping_hands_intro','Remember how to move your hands',[]),
-    demo:'v25_mapping_hands',v25MinViewMs:V25_HAND_RULES_INTRO_MS});
+  // Same Partial V9 physical-axis lesson; no cursor mapping is revealed.
+  trials.push(lesson('v25_mapping_hands_intro','constraints'));
   // Active physical-axis checks: BOTH opposing directions, self-selected order.
   // Movement feedback contains NO hand-to-cursor mapping information.
   trials.push({id:'v25_axis_practice_left',kind:'v25_axis_practice',hand:'Left',
@@ -8081,11 +8116,7 @@ function v14MakeTrials(){
   trials.push({id:'v25_axis_practice_right',kind:'v25_axis_practice',hand:'Right',
     scene:'practice',showCamera:false,durationSec:300,countdownSec:0,prompt:''});
   // Task instruction appears only after the physical constraints are understood.
-  trials.push({...intro('v25_mapping_discovery_intro','',[
-    'You have learned how to move each hand.',
-    'Each hand controls one axis of the cursor.',
-    'Discover how to move the cursor to reach the gems.'
-  ]),demo:'v25_mapping_goal',v25MinViewMs:V25_DISCOVERY_INTRO_MS,v25ButtonLabel:'Start'});
+  trials.push(lesson('v25_mapping_discovery_intro','ready'));
   const cardinalOccurrences=Object.fromEntries(cards.map(k=>[k,0]));
   for(let block=0;block<V14_CONFIG.cardinalBlocks;block++){
     const seq=v14Rounds(cards,V14_CONFIG.cardinalPerTargetPerBlock);
@@ -8119,10 +8150,7 @@ function v14MakeTrials(){
   if(switchSequence.length!==V14_CONFIG.switchReaches||Object.values(switchOccurrences).some(n=>n!==V14_CONFIG.switchPerTarget))throw new Error('Rule-switch target balance mismatch');
   trials.push(after);
   offset+=switchSequence.length;
-  // Post-only probe explicitly refers to the final (changed) control rule.
-  trials.push({...intro('v25_final_knowledge','Final knowledge check',[
-    'Answer using the controls from the last part of the task.'
-  ]),v21FinalKnowledge:true,v25FinalKnowledge:true,ruleSwitchStage:'post'});
+  // End immediately after the final relearning reach; no knowledge probe.
   if(offset!==V14_CONFIG.totalReaches)throw new Error('V25 schedule motor total mismatch');
   return trials;
 }
@@ -9137,6 +9165,12 @@ function v20Style() {
     #bim-instruction-overlay .bim-main-button {background:#304f76;border-color:#bfa76e;min-height:52px;margin-top:clamp(26px,4vh,48px)}
     #bim-instruction-overlay .bim-panel {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
     #bim-instruction-overlay .bim-panel h2 {text-align:center;margin-bottom:16px}
+    #bim-instruction-overlay.rs-unified-rest {background:radial-gradient(ellipse at 50% 30%,#1a3050 0,#071225 80%)!important}
+    #bim-instruction-overlay.rs-unified-rest .bim-panel {background:transparent;border:0;box-shadow:none;width:min(92vw,840px);gap:clamp(12px,2vh,20px)}
+    #bim-instruction-overlay.rs-unified-rest h2 {font:800 clamp(23px,3vw,38px)/1.18 system-ui,sans-serif;letter-spacing:-.02em;margin:0;color:#f5f7ff}
+    #bim-instruction-overlay.rs-unified-rest .v20-copy {font:650 clamp(18px,2.1vw,24px)/1.35 system-ui,sans-serif;color:#f5f7ff;margin:0}
+    #bim-instruction-overlay.rs-unified-rest .bim-main-button {background:#f4d38a;color:#09182a;border:1px solid #f4d38a;border-radius:10px;font:800 clamp(15px,1.65vw,19px)/1.2 system-ui,sans-serif;min-width:min(250px,100%);min-height:48px;margin:0}
+    #bim-instruction-overlay.rs-unified-rest .bim-main-button:disabled {opacity:.5}
     /* V13 UI FIX: the general panel header rule above must not override the
        immersive animation's top header. Anchor it outside the warning region. */
     #bim-instruction-overlay.v22-immersive .bim-panel h2 {
@@ -9483,19 +9517,19 @@ function mountRuleSwitchNotice(state,onDone=()=>{},withVoice=true) {
   const css=document.createElement('style');
   css.textContent=`
   #bim-instruction-overlay.rs-transition {
-    padding:0!important;background:radial-gradient(ellipse at 50% 38%,#192d4a 0%,#101e34 53%,#081321 100%)!important;
+    padding:0!important;background:radial-gradient(ellipse at 50% 30%,#1a3050 0,#071225 80%)!important;
     color:#f4f7ff;overflow:hidden;display:flex;align-items:center;justify-content:center;
   }
   .rs-transition .rs-panel{width:min(94vw,860px);height:min(91dvh,720px);display:grid;
     grid-template-rows:minmax(60px,auto) minmax(0,1fr) minmax(55px,auto) 56px;
     gap:clamp(7px,1.8vh,18px);align-items:center;justify-items:center;text-align:center;padding:clamp(10px,3vmin,30px);box-sizing:border-box}
-  .rs-transition .rs-heading{font:750 clamp(24px,4.1vmin,44px)/1.18 system-ui,sans-serif;margin:0!important;
+  .rs-transition .rs-heading{font:800 clamp(23px,3vw,38px)/1.18 system-ui,sans-serif;margin:0!important;
     letter-spacing:-.02em;text-wrap:balance;transition:opacity .22s;max-width:100%;align-self:end}
   .rs-transition .rs-canvas{display:block;width:100%;height:100%;min-height:0;max-height:500px;object-fit:contain}
-  .rs-transition .rs-caption{color:#f4d38a;font:700 clamp(18px,2.65vmin,27px)/1.32 system-ui,sans-serif;
+  .rs-transition .rs-caption{color:#f4d38a;font:650 clamp(18px,2.1vw,24px)/1.35 system-ui,sans-serif;
     margin:0;max-width:700px;text-wrap:balance;transition:opacity .22s}
-  .rs-transition .rs-start{border:0;border-radius:12px;background:#f4d38a;color:#111b2b;
-    font:750 clamp(18px,2.35vmin,23px)/1.2 system-ui,sans-serif;width:min(440px,78vw);height:52px;cursor:pointer;
+  .rs-transition .rs-start{border:0;border-radius:10px;background:#f4d38a;color:#09182a;
+    font:800 clamp(15px,1.65vw,19px)/1.2 system-ui,sans-serif;width:min(440px,78vw);height:52px;cursor:pointer;
     transition:opacity .2s}
   .rs-transition .rs-start[disabled]{opacity:0;pointer-events:none}
   .rs-transition .rs-start:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -9509,43 +9543,41 @@ function mountRuleSwitchNotice(state,onDone=()=>{},withVoice=true) {
   const button=document.createElement('button');button.type='button';button.className='rs-start';button.textContent='Start';button.disabled=true;panel.append(button);
   document.body.append(overlay);
   const started=performance.now(),reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timerIds=new Set();let alive=true,phase=0,utterance=null;
-  const synth=withVoice&&typeof window!=='undefined'?window.speechSynthesis:null;
-  const later=(fn,ms)=>{const id=setTimeout(()=>{timerIds.delete(id);if(alive)fn()},ms);timerIds.add(id);return id;};
-  const clear=id=>{clearTimeout(id);timerIds.delete(id)};
-  state.ruleSwitchVoiceMode='visual';
+  let alive=true,phase=0,clock=0,visualOrigin=null,lastMediaTime=0,lastProgress=started;
+  const clip=withVoice?playRecordedVoice('switch',state):null;
+  state.ruleSwitchVoiceMode=clip?'pending':'visual_fallback';
   state.ruleSwitchRevealEvents=[];
-  const cleanup=()=>{
-    alive=false;for(const id of timerIds)clearTimeout(id);timerIds.clear();
-    if(utterance&&synth){utterance.onstart=null;utterance.onend=null;utterance.onerror=null;try{synth.cancel()}catch{}}
-    utterance=null;
-  };
+  const cleanup=()=>{alive=false;if(activeRecordedVoice===clip)stopRecordedVoice()};
   ruleSwitchCleanup=cleanup;
   const reveal=(name)=>state.ruleSwitchRevealEvents.push({stage:name,tMs:Math.round(performance.now()-started)});
-  function sayLine(line,minMs,next){
-    let completed=false,startedVoice=false;const lineStarted=performance.now();
-    function finish(){if(completed||!alive)return;completed=true;clear(fallback);clear(watchdog);
-      later(next,Math.max(0,minMs-(performance.now()-lineStarted)))}
-    let fallback=later(()=>{if(!startedVoice){if(utterance&&synth){utterance.onend=null;utterance.onerror=null;try{synth.cancel()}catch{};utterance=null;}finish()}},1100);
-    let watchdog=later(()=>{if(utterance&&synth){utterance.onend=null;utterance.onerror=null;try{synth.cancel()}catch{};utterance=null;}finish()},Math.max(7500,minMs+3500));
-    if(!synth||typeof SpeechSynthesisUtterance==='undefined'){finish();return}
-    try{
-      synth.cancel();
-      utterance=new SpeechSynthesisUtterance(line);
-      const voices=synth.getVoices().filter(v=>/^en[-_]US/i.test(v.lang));
-      const voice=voices.find(v=>/Samantha|Jenny|Aria|Ava|Google US English|Zira/i.test(v.name))||voices.find(v=>v.localService)||voices[0];
-      if(voice)utterance.voice=voice;
-      utterance.lang='en-US';utterance.rate=.96;utterance.pitch=1.08;utterance.volume=.85;
-      const clip=utterance;
-      clip.onstart=()=>{if(!alive||completed)return;startedVoice=true;state.ruleSwitchVoiceMode='browser_narration';clear(fallback)};
-      clip.onend=()=>{if(utterance===clip)utterance=null;finish()};
-      clip.onerror=()=>{if(utterance===clip)utterance=null;finish()};
-      synth.speak(clip);
-    }catch{finish()}
+  function elapsed(now){
+    if(visualOrigin!==null)return (now-visualOrigin)/1000;
+    if(!clip||state.recordedVoiceStatus==='unavailable'){
+      if(activeRecordedVoice===clip)stopRecordedVoice();
+      visualOrigin=now-clock*1000;state.ruleSwitchVoiceMode='visual_fallback';return clock;
+    }
+    const mediaTime=Number(clip.currentTime)||0;
+    if(mediaTime>lastMediaTime+.004){lastProgress=now;lastMediaTime=mediaTime;state.ruleSwitchVoiceMode='recorded_clear'}
+    if(clip.ended){state.ruleSwitchVoiceMode='recorded_clear';return 6.432}
+    if(now-lastProgress>1700){
+      if(activeRecordedVoice===clip)stopRecordedVoice();
+      visualOrigin=now-clock*1000;state.ruleSwitchVoiceMode='visual_fallback';return clock;
+    }
+    return mediaTime;
   }
   function paint(){
     if(!alive||!canvas.isConnected)return;
-    const t=performance.now()-started;
+    const now=performance.now();clock=Math.max(clock,elapsed(now));const t=clock*1000;
+    // Cue timings measured directly from the recorded file's sentence pauses.
+    if(phase===0&&clock>=1.42){
+      phase=1;heading.textContent='The cursor controls have changed.';reveal('rule_changed');
+    }
+    if(phase===1&&clock>=3.46){
+      phase=2;caption.style.opacity='1';reveal('new_controls_prompt');
+    }
+    if(phase===2&&clock>=6.38&&(visualOrigin!==null||clip?.ended||clock>=6.432)){
+      phase=3;button.disabled=false;reveal('start_enabled');
+    }
     const W=Math.max(2,canvas.clientWidth),H=Math.max(2,canvas.clientHeight),ratio=Math.min(3,Math.max(1,window.devicePixelRatio||1));
     const bw=Math.round(W*ratio),bh=Math.round(H*ratio);
     if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
@@ -9566,18 +9598,9 @@ function mountRuleSwitchNotice(state,onDone=()=>{},withVoice=true) {
       });
       drawTreasureCompassCursor(ctx,x,y);
     }
-    if(t<1900||phase===0){const id=requestAnimationFrame(()=>{bimanualInstructionRafs.delete(id);paint()});bimanualInstructionRafs.add(id)}
+    if(phase<3){const id=requestAnimationFrame(()=>{bimanualInstructionRafs.delete(id);paint()});bimanualInstructionRafs.add(id)}
   }
   reveal('surprise');paint();
-  sayLine('Something happened!',1600,()=>{
-    phase=1;heading.textContent='The cursor controls have changed.';reveal('rule_changed');
-    sayLine('The cursor controls have changed.',1700,()=>{
-      phase=2;caption.style.opacity='1';reveal('new_controls_prompt');
-      sayLine('Start collecting the gems using the new controls.',2200,()=>{
-        if(!alive)return;button.disabled=false;reveal('start_enabled');
-      });
-    });
-  });
   button.addEventListener('click',()=>{
     if(!alive||button.disabled)return;
     state.ruleSwitchNoticeDurationMs=Math.round(performance.now()-started);
@@ -9587,11 +9610,12 @@ function mountRuleSwitchNotice(state,onDone=()=>{},withVoice=true) {
 
 function v20Overlay(trial,state,failure=false) {
   if(document.getElementById('bim-instruction-overlay'))return;
-  if(!failure&&trial.ruleSwitchAnnouncement){mountRuleSwitchNotice(state);return;}
+  if(!failure&&trial.ruleSwitchAnnouncement){if(!state.finished)mountRuleSwitchNotice(state);return;}
   ensureBimanualStyles();v20Style();
   const overlay=document.createElement('div');overlay.id='bim-instruction-overlay';overlay.dataset.scene=trial.scene||'practice';
   if(failure)document.body.classList.add('v20-exit-overlay-active');
   if(!failure&&trial.demo)overlay.classList.add('v22-immersive');
+  if(!failure&&trial.v25RestSec)overlay.classList.add('rs-unified-rest');
   if(!failure&&trial.id==='v25_mapping_discovery_intro')overlay.classList.add('v25-discovery');
   const v13ScaleInteractive=!failure&&
     (trial.demo==='v13_scale_compare'||trial.demo==='v13_scale_compare_left');
@@ -10042,7 +10066,7 @@ function v25AxisPracticeDraw(ctx,args){
   } finally {endParticipantFacingOverlay(ctx);setReadoutIfChanged(state,setReadout,'');}
 }
 function v25AxisPracticeSummary(trial,state){
-  return {protocolVersion:'medium_rule_switch_v1_axis_practice',checkType:'physical_axis_only',
+  return {protocolVersion:'medium_rule_switch_v2_axis_practice',checkType:'physical_axis_only',
     stage:trial.id,hand:trial.hand,requiredOpposingDirections:2,
     directionsFound:[...state.directions],
     passed:state.directions.includes('negative')&&state.directions.includes('positive'),
@@ -11200,7 +11224,7 @@ function v12CaptureModelData(args,derived,initialRecordCount){
     const series=traces.get(key)||traces.get(idx)||[];
     Object.assign(rec,v12KinematicsForRecord(state,rec,series,tMs));
     rec.targetAngleDeg=rec.targetDirection?targetAngleDeg(rec.targetDirection):null;
-    rec.protocolVersion='medium_rule_switch_v1';
+    rec.protocolVersion='medium_rule_switch_v2';
     rec.physicalMovementMapping=ACTIVE_MAPPING_LABEL;
     rec.mappingCondition=ACTIVE_MAPPING_CONDITION;
     rec.feedbackContingent=trial.v25NoFeedbackTransfer!==true;
@@ -11248,7 +11272,7 @@ function v12CaptureModelData(args,derived,initialRecordCount){
       const occurrence=trial.v25TargetOccurrenceWithinLearning?.[key]??
         trial.targetSequence?.slice(0,key+1).filter(k=>k===rec.targetDirection).length??null;
       Object.assign(rec,{
-        protocolVersion:'medium_rule_switch_v1',
+        protocolVersion:'medium_rule_switch_v2',
         physicalMovementMapping:ACTIVE_MAPPING_LABEL,
         mappingCondition:ACTIVE_MAPPING_CONDITION,
         controllerMatrixScreen:{x:[...ACTIVE_MAPPING_SCREEN[0]],y:[...ACTIVE_MAPPING_SCREEN[1]]},
@@ -11374,13 +11398,11 @@ const experiment={
   participantFlow:{
     ...legacyExperiment.participantFlow,
     preTaskQuestionsAfterTrialId:'v20_dynamic_four',
-    postTaskSurvey:true,
-    postTaskSurveyOmitSections:['Your experience with the game','Anything else?'],
+    postTaskSurvey:false,
     showScore:true, // Shown only after study.
   },
   trials:()=>{
-    // FULL PILOT: 20 right baseline + 20 left baseline + four 60-reach learning
-    // blocks (10-s inter-block rests), then the final knowledge check.
+    // 40 baseline, 240 initial learning, 80 relearning, then completion.
     // Use dev=1 when conducting local no-upload QA; omit it for actual sessions.
     return v14MakeTrials();
   },
@@ -11389,7 +11411,10 @@ const experiment={
     evaluateTrial(context) {
       const {trial,summary}=context;
       let decision;
-      if(trial.kind==='v13_quiz') {
+      if(trial.kind==='partial_lesson'){
+        decision=summary?.instructionCompleted===true?{action:'continue'}:{action:'terminate',status:'instruction_check_incomplete',
+          failureReason:'incomplete_lesson',reasons:['incomplete_lesson']};
+      } else if(trial.kind==='v13_quiz') {
         decision=summary?.quizPassed===true?{action:'continue'}:
           {action:'terminate',status:'instruction_check_incomplete',
             failureReason:'v13_quiz_not_passed',reasons:['v13_quiz_not_passed']};
@@ -11409,6 +11434,7 @@ const experiment={
     }
   },
   onTrialStart(trial,context) {
+    stopRecordedVoice();
     selectRuleSwitchStage(trial.ruleSwitchStage);
     if(typeof document!=='undefined') {
       removeBimanualOverlay();axisShowOffAxisOverlay(false);axisShowGateWrongOverlay(false);document.body.classList.remove('v20-exit-overlay-active');v20Style();
@@ -11416,18 +11442,29 @@ const experiment={
       document.body.dataset.v20Task=trial.kind;
       v22ShowPercent(trial,null);
     }
+    if(trial.kind==='partial_lesson'){
+      const badge=document.getElementById('v22-study-percent');if(badge)badge.style.display='none';
+      setTreasureReachingUiMode(null);setBimanualTrackingOverlay(false);
+      const state={finished:false};
+      state.ui=mountPartial9(trial.instructionStage,'v29',()=>{state.finished=true});
+      return state;
+    }
     if(trial.kind==='v13_quiz') {
       setTreasureReachingUiMode(null);setBimanualTrackingOverlay(false);
       return v13QuizStart(trial);
     }
+    let state;
     if(v20Custom(trial)) {
       setTreasureReachingUiMode(null);setBimanualTrackingOverlay(false);
       document.body.classList.add('bim-custom-flow-active');
-      return trial.kind==='v25_axis_practice'?v25AxisPracticeStart(trial):v20StartState(trial);
-    }
-    return legacyExperiment.onTrialStart(trial,context);
+      state=trial.kind==='v25_axis_practice'?v25AxisPracticeStart(trial):v20StartState(trial);
+    }else state=legacyExperiment.onTrialStart(trial,context);
+    const voice=stageRecordedVoice(trial);
+    if(voice)playRecordedVoice(voice,state);
+    return state;
   },
   onFrame(args) {
+    if(args.trial.kind==='partial_lesson')return {instructionStage:args.trial.instructionStage,protocolVersion:'medium_rule_switch_v2'};
     // The runner may persist event payloads alongside each trial summary.
     const originalAddEvent=args.addEvent;
     const safeArgs=typeof originalAddEvent==='function'
@@ -11491,6 +11528,7 @@ const experiment={
     return axisFirestoreSafe(modelDerived,`frame.${args.trial.id}`);
   },
   draw(ctx,args) {
+    if(args.trial.kind==='partial_lesson'){args.setReadout?.('');return}
     if(args.trial.kind==='v13_quiz'){v13QuizRender(args.trial,args.state);return;}
     if(args.trial.v20) {v22ShowPercent(args.trial,args.state);v20Overlay(args.trial,args.state);setReadoutIfChanged(args.state,args.setReadout,'');return;}
     if(v20Custom(args.trial)){
@@ -11526,6 +11564,15 @@ const experiment={
     // Numeric percent is rendered in a single fixed DOM badge for all stages.
   },
   onTrialEnd(args) {
+    stopRecordedVoice();
+    if(args.trial.kind==='partial_lesson'){
+      const data=args.state.ui?.summary?.()??{};
+      args.state.ui?.dispose?.();
+      return axisFirestoreSafe({...data,mapping:'V29',protocolVersion:'medium_rule_switch_v2',
+        instructionCondition:'partial_instruction',checkType:args.trial.instructionStage,
+        instructionCompleted:args.state.finished===true&&data.completed===true,skipRestAfter:true,
+        recordedVoiceStyle:'AI Voice Generator Clear',lessonDesign:'partial_v9'},`summary.${args.trial.id}`);
+    }
     if(args.trial.kind==='v13_quiz') {
       removeBimanualOverlay();
       return axisFirestoreSafe({protocolVersion:'axis_constrained_v13_withheld',
@@ -11538,7 +11585,7 @@ const experiment={
     if(args.trial.kind==='v25_axis_practice'){
       removeBimanualOverlay();axisShowOffAxisOverlay(false);axisShowGateWrongOverlay(false);
       setBimanualTrackingOverlay(false);
-      return axisFirestoreSafe(v25AxisPracticeSummary(args.trial,args.state),`summary.${args.trial.id}`);
+      return axisFirestoreSafe({...v25AxisPracticeSummary(args.trial,args.state),...recordedVoiceInfo(args.state)},`summary.${args.trial.id}`);
     }
     if(v20Custom(args.trial)) {
       removeBimanualOverlay();axisShowOffAxisOverlay(false);axisShowGateWrongOverlay(false);setBimanualTrackingOverlay(false);
@@ -11577,7 +11624,7 @@ const experiment={
     }
     const base=legacyExperiment.onTrialEnd(args);
     if(args.trial.v21FinalKnowledge) return axisFirestoreSafe({
-      ...base,protocolVersion:'medium_rule_switch_v1',checkType:'final_mapping_knowledge',
+      ...base,protocolVersion:'medium_rule_switch_v2',checkType:'final_mapping_knowledge',
       ...switchMetadata(args.trial),
       responses:args.state.v21FinalResponses??[],
       correctByQuestion:args.state.v21FinalCorrect??[],
@@ -11600,9 +11647,9 @@ const experiment={
     },`summary.${args.trial.id}`);
     const violations=(args.state.reaches||[]).filter(r=>r.offAxisViolation===true);
     const isFormalBreak=/^v20_break_[1-3]$/.test(args.trial.id||'');
-    return axisFirestoreSafe({...base,skipRestAfter:args.trial.v20===true || base?.skipRestAfter===true || args.trial.skipRestAfter===true,protocolVersion:args.trial.v13Stage?'axis_constrained_v13_withheld':'axis_constrained_v12',scene:args.trial.scene??'setup',
+    return axisFirestoreSafe({...base,...recordedVoiceInfo(args.state),skipRestAfter:args.trial.v20===true || base?.skipRestAfter===true || args.trial.skipRestAfter===true,protocolVersion:args.trial.v13Stage?'axis_constrained_v13_withheld':'axis_constrained_v12',scene:args.trial.scene??'setup',
       ...(args.trial.ruleSwitchAnnouncement?{ruleSwitchAnnouncement:true,ruleSwitchStage:'post',announcementText:args.trial.title,acknowledged:args.state.finished===true,ruleSwitchNoticeDurationMs:args.state.ruleSwitchNoticeDurationMs??null,ruleSwitchRevealEvents:args.state.ruleSwitchRevealEvents??[],ruleSwitchVoiceMode:args.state.ruleSwitchVoiceMode??null}:{}),
-      formalProtocol:args.trial.v14Study?'medium_rule_switch_v1_40_baseline_240_pre_80_post':
+      formalProtocol:args.trial.v14Study?'medium_rule_switch_v2_40_baseline_240_pre_80_post_no_final_check':
         (args.trial.v13Stage?(args.trial.v13DevFullNoDynamicQA===true?'developer_full_224_no_dynamic_qa':(args.trial.v13DevQuickMotorTest===true?'developer_balanced_probe_quick_qa':'four_stage_224_balanced_probes_v2')):(args.trial.modelDataCapture===true?'four_diagonal_160':null)),
       preparationTimeLimitMs:args.trial.v13Stage?null:(args.trial.modelDataCapture===true?V12_PREPARATION_MS:null),
       modelActionDefinition:args.trial.modelDataCapture===true?'primary: 0-150ms robust signed [Lx,Ly,Rx,Ry] velocity; secondary: 100ms point estimate':null,
@@ -11632,7 +11679,7 @@ const experiment={
         v25LearningBlock:args.trial.v25LearningBlock??null,
         v14BaselineHand:args.trial.v14BaselineHand??null,
         targetSequence:args.trial.targetSequence,trainingTargetKeys:args.trial.v13TrainingTargetKeys,
-        movementDeadlineMs:V14_CONFIG.movementWindowMs,quizMode:'blind_post_cardinal_six_questions',
+        movementDeadlineMs:V14_CONFIG.movementWindowMs,quizMode:'none',
         validEndpointCount:(args.state.reaches||[]).filter(r=>Number.isFinite(r.endpointAngleDeg)).length,
         angularHitCount:(args.state.reaches||[]).filter(r=>r.hit===true).length,
         meanRT_allValidEndpoints:bimanualMean((args.state.reaches||[])
