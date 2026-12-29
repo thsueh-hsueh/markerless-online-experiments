@@ -9,7 +9,9 @@ function say(name){
  if(typeof Audio==='undefined')return null;
  const version=name==='lesson'?'v9':['card','timing'].includes(name)?'v7':'v6';
  const clip=new Audio(new URL('../assets/partial-voice-'+version+'/'+name+'.mp3',import.meta.url).href);
- current=clip;clip.preload='auto';clip.volume=.85;clip.setAttribute('playsinline','');
+ current=clip;clip.preload='auto';// Practice clips measure -23.1 LUFS, constraints -25.1 LUFS.
+ clip.volume=name.startsWith('practice') ? .85*Math.pow(10,-2/20) : .85;
+ clip.setAttribute('playsinline','');
  const failed=()=>{if(current===clip)silence()};
  clip.addEventListener('error',failed,{once:true});
  try{Promise.resolve(clip.play()).catch(failed)}catch{failed()}
@@ -190,7 +192,7 @@ export function composition(mapping,done,timingPreview=false){
  if(timingPreview)timingCheck();else lesson();
  return {dispose,summary:()=>({...data,elapsedMs:elapsed(started)})};
 }
-export function build(base,mapping){
+export function build(base,mapping,practiceEngine){
  const id=base.id.replace(/-v8$/,'-v9'),protocolVersion=mapping+'_partial320_diagonal_v9';
  const experiment={...base,id,
   qualityControl:{...base.qualityControl,evaluateTrial(ctx){
@@ -202,7 +204,12 @@ export function build(base,mapping){
   }},
   onTrialStart(t,ctx){
    if(t.kind!=='partial_lesson'){
-    // V6 owns the practice clip and stops it when the physical trial ends.
+    // Use the pre-narration engine for practice, even with cached V6-V8 modules.
+    if(t.kind==='v25_axis_practice' && practiceEngine){
+      const state=practiceEngine.onTrialStart(t,ctx);
+      say('practice'+t.hand);
+      return state;
+    }
     return base.onTrialStart(t,ctx);
    }
    const badge=document.getElementById('v22-study-percent');if(badge)badge.style.display='none';
@@ -338,7 +345,8 @@ export function cardinal(mappingId,onFinish){
   function primary(label,handler,disabled=false){const row=el('div','fi-controls');const b=button(label,handler,'fi-primary');b.disabled=disabled;row.append(b);panel.append(row);return b}
   function playPrompt(key){
     const prompt=narration.prompts?.[key];if(!prompt)return;
-    const clip=new Audio(new URL(prompt.file,ASSET).href);audio=clip;clip.preload='auto';clip.volume=.85;clip.hidden=true;
+    const clip=new Audio(new URL(prompt.file,ASSET).href);audio=clip;clip.preload='auto';clip.volume=.85;
+ clip.hidden=true;
     clip.setAttribute('playsinline','');overlay.append(clip);
     clip.addEventListener('ended',()=>{if(audio===clip)audio=null;clip.remove()},{once:true});
     try{Promise.resolve(clip.play()).catch(()=>{})}catch{}
