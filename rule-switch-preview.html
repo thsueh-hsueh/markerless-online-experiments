@@ -3,7 +3,15 @@
 <style>html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 38%,#192d4a 0%,#101e34 53%,#081321 100%);font-family:system-ui,sans-serif;color:#f4f7ff}body{display:grid;place-items:center}button{width:min(400px,85vw);height:54px;border:0;border-radius:12px;background:#f4d38a;color:#111b2b;font:750 20px system-ui;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:4px}</style></head>
 <body><button id="preview">Start preview</button>
 <script type="module">
-import {mountRuleSwitchNotice} from './experiments/two-hand-denovo-medium-rule-switch-v1.js?v=surprise2';
+import {mountRuleSwitchNotice} from './experiments/two-hand-denovo-medium-rule-switch-v1.js?v=recorded3';
+import {mount9} from './experiments/partial-diagonal-v9.js?voice=2';
 const b=document.getElementById('preview');
-b.addEventListener('click',()=>{b.hidden=true;mountRuleSwitchNotice({},()=>{b.textContent='Replay preview';b.hidden=false;});});
+const params=new URLSearchParams(location.search),all=['baseline-right','baseline-left','constraints','ready','switch'];
+const selected=params.get('stage'),stages=selected==='lessons'?all:(all.includes(selected)?[selected]:['switch']);
+function show(i){if(i===stages.length){b.textContent='Replay preview';b.hidden=false;return}
+  const stage=stages[i];
+  if(stage==='switch')mountRuleSwitchNotice({},()=>show(i+1));
+  else mount9(stage,'v29',()=>show(i+1));
+}
+b.addEventListener('click',()=>{b.hidden=true;show(0)});
 </script></body></html>
